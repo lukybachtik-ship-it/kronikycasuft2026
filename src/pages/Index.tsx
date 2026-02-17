@@ -6,23 +6,17 @@ import { FactionSelect } from '@/components/game/FactionSelect';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
-import { createGameState, applyIncome, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus, drawCards } from '@/game/gameLogic';
+import { applyIncome, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus } from '@/game/gameLogic';
 import type { GameState, PlayerState } from '@/game/types';
-
-type Screen = 'lobby' | 'faction_select' | 'game' | 'result';
+import { useMultiplayer } from '@/hooks/useMultiplayer';
 
 const Index = () => {
-  const [screen, setScreen] = useState<Screen>('lobby');
   const [playerName, setPlayerName] = useState('');
-  const [roomCode, setRoomCode] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
-  const [gameState, setGameState] = useState<GameState | null>(null);
-  const [player2Name] = useState('Soupeř');
-  const [player2Faction, setPlayer2Faction] = useState<Faction | null>(null);
-  const [selectingPlayer, setSelectingPlayer] = useState<1 | 2>(1);
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
+
+  const mp = useMultiplayer();
 
   const showEffect = useCallback((type: EffectType, target: 'player' | 'opponent') => {
     setEffectAnim({ type, target });
@@ -36,28 +30,16 @@ const Index = () => {
 
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
-    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
-    setRoomCode(code);
-    setScreen('faction_select');
+    mp.createRoom(playerName);
   };
 
   const handleJoinRoom = () => {
     if (!playerName.trim() || !joinCode.trim()) return;
-    setRoomCode(joinCode.toUpperCase());
-    setScreen('faction_select');
+    mp.joinRoom(playerName, joinCode);
   };
 
   const handleFactionSelect = (faction: Faction) => {
-    if (selectingPlayer === 1) {
-      setSelectedFaction(faction);
-      setSelectingPlayer(2);
-    } else {
-      setPlayer2Faction(faction);
-      const state = createGameState(roomCode, playerName, selectedFaction!, player2Name, faction);
-      const withIncome = { ...state, player1: applyIncome(state.player1), phase: 'action' as const };
-      setGameState(withIncome);
-      setScreen('game');
-    }
+    mp.selectFaction(faction);
   };
 
   // Check if any opponent reactions should trigger
@@ -76,78 +58,23 @@ const Index = () => {
       let shouldTrigger = false;
 
       switch (reaction.id) {
-        case 601: // Zvedací most - when attack targets tower
-          shouldTrigger = playedCard.effectType === 'attack' && (playedCard.target === 'Věž' || playedCard.specialRule.toLowerCase().includes('ignoruje zeď'));
-          if (shouldTrigger) {
-            // Redirect: restore tower damage, apply to wall instead (simplified: +10 wall)
-            o.wall += 10;
-          }
-          break;
-        case 602: // Vlčí jáma - when army attack
-          shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army';
-          if (shouldTrigger) {
-            p = dealDamage(p, 3, false);
-          }
-          break;
-        case 603: // Nastavené zrcadlo - when faith card used
-          shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack';
-          if (shouldTrigger) {
-            p = dealDamage(p, playedCard.effectValue, false);
-          }
-          break;
-        case 604: // Mučednictví - when tower < 10
-          shouldTrigger = o.tower < 10;
-          if (shouldTrigger) {
-            o.tower += 15;
-          }
-          break;
-        case 605: // Protiútok Legie - when wall destroyed
-          shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0;
-          if (shouldTrigger) {
-            p = dealDamage(p, 8, false);
-          }
-          break;
-        case 606: // Úplatek generálovi - when attack > 10
-          shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10;
-          if (shouldTrigger) {
-            const stolen = p.army;
-            p.army = 0;
-            o.army += stolen;
-          }
-          break;
-        case 607: // Skrytá dýka - when income card played
-          shouldTrigger = playedCard.effectType === 'income';
-          if (shouldTrigger) {
-            p = dealDamage(p, 5, true);
-          }
-          break;
-        case 608: // Falešný ústup - when attack
-          shouldTrigger = playedCard.effectType === 'attack';
-          if (shouldTrigger) {
-            o.army += 5;
-            o.materials += 5;
-          }
-          break;
-        case 609: // Boží hněv - when special card
-          shouldTrigger = playedCard.effectType === 'special';
-          if (shouldTrigger) {
-            p = dealDamage(p, 7, false);
-            o = dealDamage(o, 7, false);
-          }
-          break;
-        case 610: // Časová kapsa - when tower would reach 0
-          shouldTrigger = o.tower <= 0;
-          if (shouldTrigger) {
-            o.tower = 1;
-          }
-          break;
+        case 601: shouldTrigger = playedCard.effectType === 'attack' && (playedCard.target === 'Věž' || playedCard.specialRule.toLowerCase().includes('ignoruje zeď')); if (shouldTrigger) o.wall += 10; break;
+        case 602: shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army'; if (shouldTrigger) p = dealDamage(p, 3, false); break;
+        case 603: shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack'; if (shouldTrigger) p = dealDamage(p, playedCard.effectValue, false); break;
+        case 604: shouldTrigger = o.tower < 10; if (shouldTrigger) o.tower += 15; break;
+        case 605: shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0; if (shouldTrigger) p = dealDamage(p, 8, false); break;
+        case 606: shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10; if (shouldTrigger) { const stolen = p.army; p.army = 0; o.army += stolen; } break;
+        case 607: shouldTrigger = playedCard.effectType === 'income'; if (shouldTrigger) p = dealDamage(p, 5, true); break;
+        case 608: shouldTrigger = playedCard.effectType === 'attack'; if (shouldTrigger) { o.army += 5; o.materials += 5; } break;
+        case 609: shouldTrigger = playedCard.effectType === 'special'; if (shouldTrigger) { p = dealDamage(p, 7, false); o = dealDamage(o, 7, false); } break;
+        case 610: shouldTrigger = o.tower <= 0; if (shouldTrigger) o.tower = 1; break;
       }
 
       if (shouldTrigger) {
         triggered = reaction;
         o.reactions.splice(i, 1);
         o.discard = [...o.discard, reaction];
-        break; // Only one reaction per action
+        break;
       }
     }
 
@@ -155,45 +82,36 @@ const Index = () => {
   }
 
   const handleSetTrap = (cardIndex: number) => {
-    if (!gameState || gameState.winner) return;
-    const currentPlayer = gameState.currentTurn === 1 ? 'player1' : 'player2';
-    let player = { ...gameState[currentPlayer], hand: [...gameState[currentPlayer].hand], reactions: [...gameState[currentPlayer].reactions] };
+    if (!mp.gameState || mp.gameState.winner) return;
+    if (mp.gameState.currentTurn !== mp.playerNumber) return;
+    
+    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
+    let player = { ...mp.gameState[currentPlayer], hand: [...mp.gameState[currentPlayer].hand], reactions: [...mp.gameState[currentPlayer].reactions] };
     const card = player.hand[cardIndex];
-
     if (!card.isReaction) return;
 
-    // Pay cost
     player = payCardCost(player, card);
     const [removed] = player.hand.splice(cardIndex, 1);
     player.reactions.push(removed);
     player = drawToHandSize(player);
 
-    // End turn
-    const nextTurn = gameState.currentTurn === 1 ? 2 : 1;
+    const nextTurn = mp.playerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-    let newState: GameState = {
-      ...gameState,
-      [currentPlayer]: player,
-      lastPlayedCard: null,
-    };
+    let newState: GameState = { ...mp.gameState, [currentPlayer]: player, lastPlayedCard: null };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-    newState = {
-      ...newState,
-      [nextPlayerKey]: nextPlayer,
-      currentTurn: nextTurn as 1 | 2,
-      phase: 'action',
-      turnNumber: newState.turnNumber + 1,
-    };
+    newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
-    setGameState(newState);
+    mp.updateGameState(newState);
   };
 
   const handlePlayCard = (cardIndex: number) => {
-    if (!gameState || gameState.winner) return;
-    const currentPlayer = gameState.currentTurn === 1 ? 'player1' : 'player2';
-    const opponentKey = gameState.currentTurn === 1 ? 'player2' : 'player1';
-    let player = { ...gameState[currentPlayer] };
-    let opponent = { ...gameState[opponentKey] };
+    if (!mp.gameState || mp.gameState.winner) return;
+    if (mp.gameState.currentTurn !== mp.playerNumber) return;
+
+    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
+    const opponentKey = mp.playerNumber === 1 ? 'player2' : 'player1';
+    let player = { ...mp.gameState[currentPlayer] };
+    let opponent = { ...mp.gameState[opponentKey] };
     const card = player.hand[cardIndex];
 
     player = payCardCost(player, card);
@@ -201,14 +119,12 @@ const Index = () => {
     player.hand.splice(cardIndex, 1);
     player.discard = [...player.discard, card];
 
-    // Determine animation type
     let animType: EffectType = null;
     let animTarget: 'player' | 'opponent' = 'opponent';
     if (card.effectType === 'attack') { animType = 'attack'; animTarget = 'opponent'; }
     else if (card.effectType === 'defense') { animType = 'defense'; animTarget = 'player'; }
     else if (card.specialRule.toLowerCase().includes('ukrad')) { animType = 'steal'; animTarget = 'opponent'; }
     else if (card.effectType === 'income') { animType = 'income'; animTarget = 'player'; }
-
     if (animType) showEffect(animType, animTarget);
 
     const result = applyCardEffect(card, player, opponent);
@@ -216,15 +132,11 @@ const Index = () => {
     opponent = result.opponent;
     let playAgain = result.playAgain;
 
-    // Check opponent's reactions
     const reactionResult = checkReactions(opponent.reactions, card, player, opponent);
     player = reactionResult.player;
     opponent = reactionResult.opponent;
-    if (reactionResult.triggered) {
-      showReaction(reactionResult.triggered);
-    }
+    if (reactionResult.triggered) showReaction(reactionResult.triggered);
 
-    // Combo check
     const combo = checkCombo(player, card);
     player = combo.player;
     if (combo.comboActivated && player.lastFactionPlayed) {
@@ -240,82 +152,49 @@ const Index = () => {
 
     player = drawToHandSize(player);
 
-    let newState: GameState = {
-      ...gameState,
-      [currentPlayer]: player,
-      [opponentKey]: opponent,
-      lastPlayedCard: card,
-    };
+    let newState: GameState = { ...mp.gameState, [currentPlayer]: player, [opponentKey]: opponent, lastPlayedCard: card };
 
-    // Check if tower was destroyed → show destroy animation
     if (opponent.tower <= 0 || player.tower <= 0) {
       showEffect('destroy', opponent.tower <= 0 ? 'opponent' : 'player');
     }
 
     newState = checkWinCondition(newState);
 
-    if (newState.winner) {
-      setGameState(newState);
-      setTimeout(() => setScreen('result'), 1000);
-      return;
-    }
-
-    if (!playAgain) {
-      const nextTurn = gameState.currentTurn === 1 ? 2 : 1;
+    if (!newState.winner && !playAgain) {
+      const nextTurn = mp.playerNumber === 1 ? 2 : 1;
       const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
       const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-      newState = {
-        ...newState,
-        [nextPlayerKey]: nextPlayer,
-        currentTurn: nextTurn as 1 | 2,
-        phase: 'action',
-        turnNumber: newState.turnNumber + 1,
-      };
+      newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
     }
 
-    setGameState(newState);
+    mp.updateGameState(newState);
   };
 
   const handleDiscardCard = (cardIndex: number) => {
-    if (!gameState || gameState.winner) return;
-    const currentPlayer = gameState.currentTurn === 1 ? 'player1' : 'player2';
-    let player = discardCard({ ...gameState[currentPlayer] }, cardIndex);
+    if (!mp.gameState || mp.gameState.winner) return;
+    if (mp.gameState.currentTurn !== mp.playerNumber) return;
+
+    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
+    let player = discardCard({ ...mp.gameState[currentPlayer] }, cardIndex);
     player = drawToHandSize(player);
 
-    const nextTurn = gameState.currentTurn === 1 ? 2 : 1;
+    const nextTurn = mp.playerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-
-    let newState: GameState = {
-      ...gameState,
-      [currentPlayer]: player,
-      lastPlayedCard: null,
-    };
-
+    let newState: GameState = { ...mp.gameState, [currentPlayer]: player, lastPlayedCard: null };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-    newState = {
-      ...newState,
-      [nextPlayerKey]: nextPlayer,
-      currentTurn: nextTurn as 1 | 2,
-      phase: 'action',
-      turnNumber: newState.turnNumber + 1,
-    };
+    newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
-    setGameState(newState);
+    mp.updateGameState(newState);
   };
 
   const handlePlayAgain = () => {
-    setScreen('lobby');
-    setGameState(null);
-    setSelectedFaction(null);
-    setPlayer2Faction(null);
-    setSelectingPlayer(1);
-    setRoomCode('');
+    window.location.reload();
   };
 
-  // === SCREENS ===
-
-  if (screen === 'result' && gameState) {
-    const winner = gameState.winner === 1 ? gameState.player1 : gameState.player2;
+  // === RESULT SCREEN ===
+  if ((mp.status === 'playing' || mp.status === 'finished') && mp.gameState?.winner) {
+    const winner = mp.gameState.winner === 1 ? mp.gameState.player1 : mp.gameState.player2;
+    const isWinner = mp.gameState.winner === mp.playerNumber;
     return (
       <div className="min-h-screen stone-texture flex items-center justify-center">
         <motion.div
@@ -324,13 +203,16 @@ const Index = () => {
           className="card-gothic p-8 rounded text-center max-w-md"
         >
           <h1 className="font-medieval text-4xl text-primary text-glow mb-4">
-            {gameState.winCondition === 'destruction' ? '⚔️ Zničení!' : '🏰 Stavba!'}
+            {isWinner ? '🏆 Vítězství!' : '💀 Porážka!'}
           </h1>
+          <p className="font-heading text-lg text-foreground mb-1">
+            {mp.gameState.winCondition === 'destruction' ? '⚔️ Zničení věže' : '🏰 Stavba dokončena'}
+          </p>
           <p className="font-heading text-xl text-foreground mb-2">
             Vítěz: {winner.name}
           </p>
           <p className="text-muted-foreground mb-6">
-            {gameState.winCondition === 'destruction'
+            {mp.gameState.winCondition === 'destruction'
               ? 'Soupeřova věž byla zničena!'
               : 'Věž dosáhla výšky 50!'}
           </p>
@@ -342,11 +224,12 @@ const Index = () => {
     );
   }
 
-  if (screen === 'game' && gameState) {
+  // === GAME SCREEN ===
+  if (mp.status === 'playing' && mp.gameState) {
     return (
       <GameBoard
-        gameState={gameState}
-        playerNumber={gameState.currentTurn}
+        gameState={mp.gameState}
+        playerNumber={mp.playerNumber}
         onPlayCard={handlePlayCard}
         onDiscardCard={handleDiscardCard}
         onSetTrap={handleSetTrap}
@@ -356,7 +239,8 @@ const Index = () => {
     );
   }
 
-  if (screen === 'faction_select') {
+  // === FACTION SELECT ===
+  if (mp.status === 'faction_select') {
     return (
       <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
         <motion.div
@@ -365,11 +249,48 @@ const Index = () => {
           className="text-center mb-8"
         >
           <h2 className="font-medieval text-3xl text-primary text-glow mb-2">
-            {selectingPlayer === 1 ? `${playerName}, vyber si frakci` : `${player2Name}, vyber si frakci`}
+            Vyber si frakci
           </h2>
-          <p className="text-muted-foreground">Místnost: <span className="font-heading text-foreground">{roomCode}</span></p>
+          <p className="text-muted-foreground">
+            Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
+            {mp.opponentName && <> • Soupeř: <span className="font-heading text-foreground">{mp.opponentName}</span></>}
+          </p>
+          {mp.opponentFaction && (
+            <p className="text-sm text-muted-foreground mt-1">
+              Soupeř vybral frakci ✓
+            </p>
+          )}
         </motion.div>
-        <FactionSelect onSelect={handleFactionSelect} selectedFaction={selectingPlayer === 1 ? selectedFaction : player2Faction} />
+        <FactionSelect onSelect={handleFactionSelect} selectedFaction={null} />
+      </div>
+    );
+  }
+
+  // === WAITING FOR OPPONENT ===
+  if (mp.status === 'waiting') {
+    return (
+      <div className="min-h-screen stone-texture flex items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="card-gothic rounded p-8 max-w-md w-full text-center"
+        >
+          <h2 className="font-medieval text-3xl text-primary text-glow mb-4">
+            Čekám na soupeře...
+          </h2>
+          <div className="bg-background/50 border border-border rounded p-4 mb-4">
+            <p className="text-muted-foreground text-sm mb-1">Kód místnosti:</p>
+            <p className="font-heading text-4xl text-primary tracking-widest">{mp.roomCode}</p>
+          </div>
+          <p className="text-muted-foreground text-sm">
+            Sdílej tento kód svému soupeři
+          </p>
+          <motion.div
+            className="mt-4 w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto"
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+          />
+        </motion.div>
       </div>
     );
   }
@@ -396,13 +317,17 @@ const Index = () => {
           />
         </div>
 
+        {mp.error && (
+          <p className="text-destructive text-sm mb-4 font-body">{mp.error}</p>
+        )}
+
         <div className="space-y-3">
           <Button
             onClick={handleCreateRoom}
-            disabled={!playerName.trim()}
+            disabled={!playerName.trim() || mp.status === 'creating'}
             className="w-full font-heading text-lg py-6"
           >
-            ⚔️ Vytvořit místnost
+            {mp.status === 'creating' ? 'Vytvářím...' : '⚔️ Vytvořit místnost'}
           </Button>
 
           <div className="flex gap-2">
@@ -415,24 +340,24 @@ const Index = () => {
             />
             <Button
               onClick={handleJoinRoom}
-              disabled={!playerName.trim() || !joinCode.trim()}
+              disabled={!playerName.trim() || !joinCode.trim() || mp.status === 'joining'}
               variant="secondary"
               className="font-heading shrink-0"
             >
-              Připojit se
+              {mp.status === 'joining' ? '...' : 'Připojit se'}
             </Button>
           </div>
         </div>
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
-          Strategická karetní hra pro 2 hráče • 113 karet • 4 frakce
+          Online karetní hra pro 2 hráče • 113 karet • 4 frakce
         </p>
       </motion.div>
     </div>
   );
 };
 
-// Basic card effect application
+// Card effect application
 function applyCardEffect(
   card: { id: number; effectType: string; effectValue: number; target: string; specialRule: string; resourceType: string },
   player: any,
@@ -447,8 +372,7 @@ function applyCardEffect(
 
   switch (card.effectType) {
     case 'attack': {
-      const ignoreWall = card.specialRule.toLowerCase().includes('ignoruje zeď') ||
-                         card.specialRule.toLowerCase().includes('ignoruje zeď');
+      const ignoreWall = card.specialRule.toLowerCase().includes('ignoruje zeď');
       let dmg = card.effectValue;
 
       if (card.id === 402 && o.army > p.army) dmg += 5;
@@ -489,7 +413,7 @@ function applyCardEffect(
     }
 
     case 'defense': {
-      if (card.target === 'Věž' || card.target === 'Věž') {
+      if (card.target === 'Věž') {
         let heal = card.effectValue;
         if (card.id === 106 && p.tower < 10) heal = 16;
         if (card.id === 115 && p.tower < 15) heal += 3;
