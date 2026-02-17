@@ -14,7 +14,77 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      game_rooms: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          player1_faction: string | null
+          player1_id: string
+          player1_name: string
+          player2_faction: string | null
+          player2_id: string | null
+          player2_name: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          player1_faction?: string | null
+          player1_id: string
+          player1_name: string
+          player2_faction?: string | null
+          player2_id?: string | null
+          player2_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          player1_faction?: string | null
+          player1_id?: string
+          player1_name?: string
+          player2_faction?: string | null
+          player2_id?: string | null
+          player2_name?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      game_states: {
+        Row: {
+          id: string
+          room_id: string
+          state: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          room_id: string
+          state: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          room_id?: string
+          state?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_states_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: true
+            referencedRelation: "game_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
