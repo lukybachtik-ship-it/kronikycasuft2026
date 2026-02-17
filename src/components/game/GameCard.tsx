@@ -7,16 +7,25 @@ interface GameCardProps {
   canPlay?: boolean;
   onPlay?: () => void;
   onDiscard?: () => void;
+  onSetTrap?: () => void;
   isSmall?: boolean;
   faceDown?: boolean;
 }
 
-const factionBorderColors: Record<string, string> = {
+const factionAccentColors: Record<string, string> = {
   romans: 'border-faction-romans/70',
   teutonic: 'border-faction-teutonic/70',
   papal: 'border-faction-papal/70',
   philosophers: 'border-faction-philosophers/70',
   neutral: 'border-faction-neutral/70',
+};
+
+const factionHeaderBg: Record<string, string> = {
+  romans: 'bg-faction-romans/20',
+  teutonic: 'bg-faction-teutonic/20',
+  papal: 'bg-faction-papal/20',
+  philosophers: 'bg-faction-philosophers/20',
+  neutral: 'bg-faction-neutral/20',
 };
 
 const factionBgGradients: Record<string, string> = {
@@ -27,32 +36,59 @@ const factionBgGradients: Record<string, string> = {
   neutral: 'from-[hsl(38,12%,14%)] to-[hsl(38,10%,10%)]',
 };
 
-const resourceColors: Record<ResourceType, string> = {
+const resourceBgColors: Record<ResourceType, string> = {
+  materials: 'bg-resource-materials/20 border-resource-materials/40',
+  faith: 'bg-resource-faith/20 border-resource-faith/40',
+  army: 'bg-resource-army/20 border-resource-army/40',
+};
+
+const resourceTextColors: Record<ResourceType, string> = {
   materials: 'text-resource-materials',
   faith: 'text-resource-faith',
   army: 'text-resource-army',
 };
 
-export function GameCard({ card, canPlay = true, onPlay, onDiscard, isSmall, faceDown }: GameCardProps) {
+const effectTypeIcons: Record<string, string> = {
+  attack: '⚔️',
+  defense: '🛡️',
+  income: '📈',
+  resources: '💰',
+  special: '✦',
+};
+
+const effectTypeLabels: Record<string, string> = {
+  attack: 'Útok',
+  defense: 'Obrana',
+  income: 'Příjem',
+  resources: 'Zdroje',
+  special: 'Speciální',
+};
+
+export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, isSmall, faceDown }: GameCardProps) {
   if (faceDown) {
     return (
-      <div className="w-28 h-40 rounded border-2 border-border bg-gradient-to-b from-secondary to-muted flex items-center justify-center">
-        <span className="font-medieval text-2xl text-muted-foreground">?</span>
+      <div className={cn(
+        'rounded border-2 border-border bg-gradient-to-b from-secondary to-muted flex items-center justify-center',
+        isSmall ? 'w-24 h-36' : 'w-32 h-52'
+      )}>
+        <span className="font-medieval text-2xl text-muted-foreground">⚙</span>
+        <span className="font-heading text-[8px] text-muted-foreground absolute bottom-1">PAST</span>
       </div>
     );
   }
 
-  const faction = card.isReaction ? 'neutral' : card.faction;
+  const faction = card.isReaction ? 'neutral' : (card.faction as string);
+  const hasSpecialRule = card.specialRule !== '-';
 
   return (
     <div
       className={cn(
-        'relative rounded border-2 flex flex-col cursor-pointer transition-all duration-200 select-none group',
-        factionBorderColors[faction] || 'border-border',
+        'relative rounded-sm border-2 flex flex-col cursor-pointer transition-all duration-200 select-none group overflow-hidden',
+        factionAccentColors[faction] || 'border-border',
         `bg-gradient-to-b ${factionBgGradients[faction] || factionBgGradients.neutral}`,
-        isSmall ? 'w-24 h-36 text-[10px]' : 'w-32 h-48',
+        isSmall ? 'w-24 h-36 text-[10px]' : 'w-36 h-56',
         canPlay
-          ? 'hover:-translate-y-2 hover:shadow-lg hover:shadow-primary/20'
+          ? 'hover:-translate-y-3 hover:shadow-lg hover:shadow-primary/30 hover:border-primary/50'
           : 'opacity-50 cursor-not-allowed',
       )}
       onClick={() => canPlay && onPlay?.()}
@@ -61,50 +97,101 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, isSmall, fac
         onDiscard?.();
       }}
     >
-      {/* Header: Name + Cost */}
+      {/* === HEADER: Name === */}
       <div className={cn(
-        'flex items-center justify-between px-1.5 py-1 border-b border-border/50',
-        isSmall ? 'gap-0.5' : 'px-2 py-1.5'
+        'px-1.5 py-1 border-b border-border/40',
+        factionHeaderBg[faction],
+        isSmall ? 'py-0.5' : 'px-2 py-1'
       )}>
-        <span className={cn('font-heading font-semibold truncate text-foreground', isSmall ? 'text-[9px]' : 'text-xs')}>
+        <span className={cn(
+          'font-heading font-semibold text-foreground block truncate',
+          isSmall ? 'text-[8px]' : 'text-[11px]'
+        )}>
           {card.name}
-        </span>
-        <span className={cn('flex items-center gap-0.5 shrink-0', resourceColors[card.resourceType], isSmall ? 'text-[10px]' : 'text-sm font-bold')}>
-          {getResourceIcon(card.resourceType)}{card.cost}
         </span>
       </div>
 
-      {/* Effect */}
-      <div className={cn('flex-1 px-1.5 py-1 overflow-hidden', isSmall ? '' : 'px-2 py-1.5')}>
-        <p className={cn('text-foreground/90 leading-tight', isSmall ? 'text-[8px]' : 'text-[11px]')}>
-          {card.specialRule !== '-' ? card.specialRule : `${card.effectType === 'attack' ? 'Útok' : card.effectType === 'defense' ? 'Obrana' : card.effectType === 'income' ? 'Příjem' : 'Efekt'}: ${card.effectValue}`}
+      {/* === COST BADGE (top-right, prominent) === */}
+      <div className={cn(
+        'absolute top-0 right-0 border-b border-l rounded-bl flex items-center gap-0.5 font-heading font-bold',
+        resourceBgColors[card.resourceType],
+        resourceTextColors[card.resourceType],
+        isSmall ? 'px-1 py-0.5 text-[10px]' : 'px-1.5 py-0.5 text-sm'
+      )}>
+        <span className={isSmall ? 'text-[9px]' : 'text-xs'}>{getResourceIcon(card.resourceType)}</span>
+        {card.cost}
+      </div>
+
+      {/* === EFFECT TYPE BADGE === */}
+      <div className={cn(
+        'mx-1.5 mt-1 flex items-center gap-1 rounded px-1 py-0.5 bg-background/40 border border-border/30',
+        isSmall ? 'mx-1 mt-0.5' : ''
+      )}>
+        <span className={isSmall ? 'text-[8px]' : 'text-[10px]'}>{effectTypeIcons[card.effectType]}</span>
+        <span className={cn('font-heading uppercase tracking-wider text-muted-foreground', isSmall ? 'text-[6px]' : 'text-[8px]')}>
+          {effectTypeLabels[card.effectType]}
+        </span>
+        {card.effectValue > 0 && (
+          <span className={cn('font-heading font-bold text-foreground ml-auto', isSmall ? 'text-[9px]' : 'text-xs')}>
+            {card.effectValue}
+          </span>
+        )}
+      </div>
+
+      {/* === EFFECT DESCRIPTION === */}
+      <div className={cn('flex-1 px-1.5 py-1 overflow-hidden', isSmall ? 'px-1' : 'px-2 py-1.5')}>
+        <p className={cn('text-foreground/90 leading-tight', isSmall ? 'text-[7px]' : 'text-[10px]')}>
+          {hasSpecialRule ? card.specialRule : card.target !== '-' ? `Cíl: ${card.target}` : ''}
         </p>
       </div>
 
-      {/* Flavor text */}
-      <div className={cn('px-1.5 pb-1 border-t border-border/30', isSmall ? '' : 'px-2 pb-1.5')}>
-        <p className={cn('italic text-muted-foreground leading-tight', isSmall ? 'text-[7px]' : 'text-[9px]')}>
+      {/* === FLAVOR TEXT === */}
+      <div className={cn(
+        'px-1.5 pb-1 border-t border-border/20',
+        isSmall ? 'px-1' : 'px-2 pb-1.5'
+      )}>
+        <p className={cn('italic text-muted-foreground/70 leading-tight', isSmall ? 'text-[6px]' : 'text-[8px]')}>
           {card.flavorText}
         </p>
       </div>
 
-      {/* Discard button */}
-      {onDiscard && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onDiscard(); }}
-          className={cn(
-            'absolute -top-2 -right-2 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity',
-            isSmall ? 'w-4 h-4 text-[8px]' : 'w-5 h-5 text-xs'
+      {/* === ACTION BUTTONS (visible on hover) === */}
+      {(onDiscard || onSetTrap) && (
+        <div className={cn(
+          'absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-t from-black/80 to-transparent pt-4',
+        )}>
+          {card.isReaction && onSetTrap && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onSetTrap(); }}
+              className={cn(
+                'rounded px-2 py-0.5 bg-accent text-accent-foreground font-heading',
+                isSmall ? 'text-[7px]' : 'text-[9px]'
+              )}
+            >
+              🪤 Past
+            </button>
           )}
-        >
-          ✕
-        </button>
+          {onDiscard && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onDiscard(); }}
+              className={cn(
+                'rounded px-2 py-0.5 bg-destructive/80 text-destructive-foreground font-heading',
+                isSmall ? 'text-[7px]' : 'text-[9px]'
+              )}
+            >
+              ✕ Zahodit
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Reaction badge */}
+      {/* === REACTION BADGE === */}
       {card.isReaction && (
-        <div className="absolute top-0 left-0 bg-faction-reaction text-foreground text-[8px] px-1 rounded-br font-bold">
-          PAST
+        <div className={cn(
+          'absolute top-0 left-0 bg-faction-reaction text-foreground font-heading font-bold rounded-br',
+          isSmall ? 'text-[6px] px-0.5' : 'text-[7px] px-1 py-0.5'
+        )}>
+          🪤 PAST
         </div>
       )}
     </div>
