@@ -5,14 +5,19 @@ interface TowerVisualProps {
   tower: number;
   wall: number;
   isLeft?: boolean;
+  label?: string;
 }
 
-export function TowerVisual({ tower, wall, isLeft }: TowerVisualProps) {
+export function TowerVisual({ tower, wall, isLeft, label }: TowerVisualProps) {
   const towerHeight = Math.min((tower / WIN_TOWER) * 100, 100);
   const wallHeight = Math.min((wall / 30) * 100, 100);
 
   return (
-    <div className={cn('flex items-end gap-1', isLeft ? 'flex-row' : 'flex-row-reverse')}>
+    <div className={cn('flex flex-col items-center gap-1')}>
+      {label && (
+        <span className="font-heading text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">{label}</span>
+      )}
+      <div className={cn('flex items-end gap-1', isLeft ? 'flex-row' : 'flex-row-reverse')}>
       {/* Wall */}
       <div className="flex flex-col items-center">
         <span className="text-[10px] text-muted-foreground mb-1">{wall}</span>
@@ -40,6 +45,7 @@ export function TowerVisual({ tower, wall, isLeft }: TowerVisualProps) {
           />
         </div>
       </div>
+    </div>
     </div>
   );
 }

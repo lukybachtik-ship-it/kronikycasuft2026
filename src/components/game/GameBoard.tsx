@@ -36,7 +36,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       <div className="flex-1 flex items-center justify-center gap-12 relative px-8">
         {/* Left towers (opponent) */}
         <div className={cn(effectAnim?.target === 'opponent' && effectAnim.type === 'destroy' && 'animate-shake')}>
-          <TowerVisual tower={opponent.tower} wall={opponent.wall} isLeft />
+          <TowerVisual tower={opponent.tower} wall={opponent.wall} isLeft label={opponent.name} />
         </div>
 
         {/* Center area */}
@@ -81,11 +81,24 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
               {isMyTurn ? 'Tvůj tah' : 'Soupeřův tah'}
             </p>
           </div>
+
+          {/* Combo counter */}
+          {me.comboCounter > 0 && me.lastFactionPlayed && (
+            <div className="border border-primary/40 rounded px-3 py-1 bg-primary/10 text-center">
+              <p className="font-heading text-[10px] text-muted-foreground">Combo</p>
+              <p className="font-heading text-sm text-primary font-bold">
+                {me.comboCounter}/3 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
+              </p>
+              <p className="font-heading text-[9px] text-muted-foreground">
+                ještě {3 - me.comboCounter} {3 - me.comboCounter === 1 ? 'karta' : 'karty'}
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Right towers (me) */}
         <div className={cn(effectAnim?.target === 'player' && effectAnim.type === 'attack' && 'animate-shake')}>
-          <TowerVisual tower={me.tower} wall={me.wall} />
+          <TowerVisual tower={me.tower} wall={me.wall} label={me.name} />
         </div>
       </div>
 
