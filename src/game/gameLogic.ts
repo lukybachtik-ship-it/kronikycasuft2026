@@ -1,0 +1,185 @@
+import { Card, Faction, GameState, PlayerState, INITIAL_TOWER, INITIAL_WALL, INITIAL_RESOURCES, INITIAL_INCOME, HAND_SIZE, WIN_TOWER } from './types';
+import { getCardsForFaction, shuffleDeck } from './cards';
+
+export function createPlayerState(name: string, faction: Faction): PlayerState {
+  const deck = shuffleDeck(getCardsForFaction(faction));
+  const hand = deck.splice(0, HAND_SIZE);
+  return {
+    name,
+    faction,
+    tower: INITIAL_TOWER,
+    wall: INITIAL_WALL,
+    materials: INITIAL_RESOURCES,
+    faith: INITIAL_RESOURCES,
+    army: INITIAL_RESOURCES,
+    materialIncome: INITIAL_INCOME,
+    faithIncome: INITIAL_INCOME,
+    armyIncome: INITIAL_INCOME,
+    hand,
+    deck,
+    discard: [],
+    reactions: [],
+    comboCounter: 0,
+    lastFactionPlayed: null,
+  };
+}
+
+export function createGameState(roomCode: string, p1Name: string, p1Faction: Faction, p2Name: string, p2Faction: Faction): GameState {
+  return {
+    roomCode,
+    player1: createPlayerState(p1Name, p1Faction),
+    player2: createPlayerState(p2Name, p2Faction),
+    currentTurn: 1,
+    phase: 'production',
+    lastPlayedCard: null,
+    winner: null,
+    winCondition: null,
+    turnNumber: 1,
+  };
+}
+
+export function applyIncome(player: PlayerState): PlayerState {
+  return {
+    ...player,
+    materials: player.materials + player.materialIncome,
+    faith: player.faith + player.faithIncome,
+    army: player.army + player.armyIncome,
+  };
+}
+
+export function canPlayCard(player: PlayerState, card: Card): boolean {
+  const resource = card.resourceType === 'materials' ? player.materials
+    : card.resourceType === 'faith' ? player.faith
+    : player.army;
+  
+  // Special: Záplata na tunice (ID 117) can be played for free
+  if (card.id === 117) return true;
+  // Special: Decimace (ID 418) requires 5 army resources
+  if (card.id === 418) return player.army >= 5;
+  
+  return resource >= card.cost;
+}
+
+export function payCardCost(player: PlayerState, card: Card): PlayerState {
+  const p = { ...player };
+  if (card.id === 117) return p; // free
+  
+  if (card.resourceType === 'materials') p.materials -= card.cost;
+  else if (card.resourceType === 'faith') p.faith -= card.cost;
+  else p.army -= card.cost;
+  
+  return p;
+}
+
+export function dealDamage(target: PlayerState, damage: number, ignoreWall: boolean = false): PlayerState {
+  const t = { ...target };
+  if (ignoreWall) {
+    t.tower = Math.max(0, t.tower - damage);
+  } else {
+    const wallDmg = Math.min(t.wall, damage);
+    t.wall -= wallDmg;
+    const overflow = damage - wallDmg;
+    if (overflow > 0) {
+      t.tower = Math.max(0, t.tower - overflow);
+    }
+  }
+  return t;
+}
+
+export function drawCards(player: PlayerState, count: number = 1): PlayerState {
+  const p = { ...player, hand: [...player.hand], deck: [...player.deck], discard: [...player.discard] };
+  for (let i = 0; i < count; i++) {
+    if (p.deck.length === 0) {
+      // Reshuffle discard into deck
+      p.deck = shuffleDeck(p.discard);
+      p.discard = [];
+    }
+    if (p.deck.length > 0) {
+      p.hand.push(p.deck.shift()!);
+    }
+  }
+  return p;
+}
+
+export function drawToHandSize(player: PlayerState): PlayerState {
+  const needed = HAND_SIZE - player.hand.length;
+  if (needed <= 0) return player;
+  return drawCards(player, needed);
+}
+
+export function discardCard(player: PlayerState, cardIndex: number): PlayerState {
+  const p = { ...player, hand: [...player.hand], discard: [...player.discard] };
+  const [card] = p.hand.splice(cardIndex, 1);
+  if (card) p.discard.push(card);
+  return p;
+}
+
+export function checkWinCondition(state: GameState): GameState {
+  const s = { ...state };
+  if (s.player1.tower <= 0) {
+    s.winner = 2;
+    s.winCondition = 'destruction';
+  } else if (s.player2.tower <= 0) {
+    s.winner = 1;
+    s.winCondition = 'destruction';
+  } else if (s.player1.tower >= WIN_TOWER) {
+    s.winner = 1;
+    s.winCondition = 'construction';
+  } else if (s.player2.tower >= WIN_TOWER) {
+    s.winner = 2;
+    s.winCondition = 'construction';
+  }
+  return s;
+}
+
+export function checkCombo(player: PlayerState, card: Card): { player: PlayerState; comboActivated: boolean } {
+  const p = { ...player };
+  // Only faction cards count for combo (not neutral/reaction)
+  if (card.faction === 'neutral' || card.isReaction) {
+    p.comboCounter = 0;
+    p.lastFactionPlayed = null;
+    return { player: p, comboActivated: false };
+  }
+
+  const cardFaction = card.faction as Faction;
+  if (p.lastFactionPlayed === cardFaction) {
+    p.comboCounter++;
+  } else {
+    p.comboCounter = 1;
+    p.lastFactionPlayed = cardFaction;
+  }
+
+  if (p.comboCounter >= 3) {
+    p.comboCounter = 0;
+    return { player: p, comboActivated: true };
+  }
+  return { player: p, comboActivated: false };
+}
+
+export function applyComboBonus(player: PlayerState, opponent: PlayerState, faction: Faction): { player: PlayerState; opponent: PlayerState } {
+  let p = { ...player };
+  let o = { ...opponent };
+
+  switch (faction) {
+    case 'teutonic': // +10 Zeď, +2 Věž
+      p.wall += 10;
+      p.tower += 2;
+      break;
+    case 'papal': // Ukradni 3 Suroviny a 3 Víry
+      const stolenMat = Math.min(o.materials, 3);
+      const stolenFaith = Math.min(o.faith, 3);
+      p.materials += stolenMat;
+      o.materials -= stolenMat;
+      p.faith += stolenFaith;
+      o.faith -= stolenFaith;
+      break;
+    case 'philosophers': // Draw card + extra turn (handled by caller)
+      break;
+    case 'romans': // 6 DMG to enemy wall, +6 own wall
+      o = dealDamage(o, 6, false);
+      p.wall += 6;
+      break;
+  }
+
+  return { player: p, opponent: o };
+}
