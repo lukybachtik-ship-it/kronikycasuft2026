@@ -13,6 +13,11 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        medieval: ["MedievalSharp", "cursive"],
+        heading: ["Cinzel", "serif"],
+        body: ["Crimson Text", "serif"],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -47,6 +52,21 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        faction: {
+          romans: "hsl(var(--faction-romans))",
+          teutonic: "hsl(var(--faction-teutonic))",
+          papal: "hsl(var(--faction-papal))",
+          philosophers: "hsl(var(--faction-philosophers))",
+          neutral: "hsl(var(--faction-neutral))",
+          reaction: "hsl(var(--faction-reaction))",
+        },
+        resource: {
+          materials: "hsl(var(--resource-materials))",
+          faith: "hsl(var(--resource-faith))",
+          army: "hsl(var(--resource-army))",
+        },
+        tower: "hsl(var(--tower-color))",
+        wall: "hsl(var(--wall-color))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -65,25 +85,28 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "shake": {
+          "0%, 100%": { transform: "translateX(0)" },
+          "25%": { transform: "translateX(-4px)" },
+          "75%": { transform: "translateX(4px)" },
+        },
+        "glow-pulse": {
+          "0%, 100%": { opacity: "0.5" },
+          "50%": { opacity: "1" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "shake": "shake 0.3s ease-in-out",
+        "glow-pulse": "glow-pulse 2s ease-in-out infinite",
       },
     },
   },
