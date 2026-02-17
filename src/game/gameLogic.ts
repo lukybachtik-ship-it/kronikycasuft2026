@@ -149,7 +149,7 @@ export function checkCombo(player: PlayerState, card: Card): { player: PlayerSta
     p.lastFactionPlayed = cardFaction;
   }
 
-  if (p.comboCounter >= 3) {
+  if (p.comboCounter >= 2) {
     p.comboCounter = 0;
     return { player: p, comboActivated: true };
   }

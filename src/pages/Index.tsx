@@ -475,7 +475,7 @@ function applyCardEffect(
       if (card.id === 110) { p.tower = 1; o.wall = 0; }
       if (card.id === 118) { const heal = Math.min(p.wall, 15); p.tower += heal; p.wall = 0; }
       if (card.id === 318) { if (Math.random() > 0.5) p.army += 15; else p.army = 0; }
-      if (card.id === 505) { p.tower = WIN_TOWER; }
+      if (card.id === 505) { if (p.tower <= 3) { p.tower = WIN_TOWER; } else { p.tower += 15; p.wall += 10; } }
       if (card.id === 513) { p.wall = Math.max(0, p.wall - 5); o.wall = Math.max(0, o.wall - 5); }
       if (card.id === 528) { p.tower = 20; p.wall = 10; o.tower = 20; o.wall = 10; }
       if (card.id === 409) { p.wall += 10; o.wall += 10; p.materials += 5; o.materials += 5; }

@@ -129,15 +129,45 @@ function DestroyEffect() {
 
 function ComboEffect() {
   return (
-    <motion.div
-      className="absolute inset-0 rounded"
-      style={{
-        background: 'radial-gradient(circle, hsl(38 60% 50% / 0.4) 0%, transparent 60%)',
-      }}
-      initial={{ scale: 0.3, opacity: 0 }}
-      animate={{ scale: 2, opacity: [0, 0.8, 0] }}
-      transition={{ duration: 1 }}
-    />
+    <>
+      {/* Radial burst */}
+      <motion.div
+        className="absolute inset-0 rounded"
+        style={{
+          background: 'radial-gradient(circle, hsl(38 60% 50% / 0.5) 0%, transparent 60%)',
+        }}
+        initial={{ scale: 0.3, opacity: 0 }}
+        animate={{ scale: 2.5, opacity: [0, 1, 0] }}
+        transition={{ duration: 1.2 }}
+      />
+      {/* Sparkle particles */}
+      {[...Array(8)].map((_, i) => {
+        const angle = (i / 8) * Math.PI * 2;
+        return (
+          <motion.div
+            key={i}
+            className="absolute text-lg"
+            initial={{ x: 0, y: 0, opacity: 1, scale: 0 }}
+            animate={{
+              x: Math.cos(angle) * 80,
+              y: Math.sin(angle) * 80,
+              opacity: [0, 1, 0],
+              scale: [0, 1.5, 0],
+            }}
+            transition={{ duration: 0.8, delay: 0.1 }}
+          >
+            ⚡
+          </motion.div>
+        );
+      })}
+      {/* Ring pulse */}
+      <motion.div
+        className="absolute w-32 h-32 rounded-full border-4 border-primary/60"
+        initial={{ scale: 0, opacity: 1 }}
+        animate={{ scale: 3, opacity: 0 }}
+        transition={{ duration: 0.8 }}
+      />
+    </>
   );
 }
 

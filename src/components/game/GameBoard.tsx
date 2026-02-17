@@ -87,10 +87,10 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
             <div className="border border-primary/40 rounded px-3 py-1 bg-primary/10 text-center">
               <p className="font-heading text-[10px] text-muted-foreground">Combo</p>
               <p className="font-heading text-sm text-primary font-bold">
-                {me.comboCounter}/3 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
+                {me.comboCounter}/2 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
               </p>
               <p className="font-heading text-[9px] text-muted-foreground">
-                ještě {3 - me.comboCounter} {3 - me.comboCounter === 1 ? 'karta' : 'karty'}
+                ještě {2 - me.comboCounter} {2 - me.comboCounter === 1 ? 'karta' : 'karty'}
               </p>
             </div>
           )}
