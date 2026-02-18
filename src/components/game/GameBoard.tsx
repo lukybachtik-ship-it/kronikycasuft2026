@@ -82,23 +82,19 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
             </p>
           </div>
 
-          {/* Combo counter */}
+        </div>
+
+        {/* Right towers (me) + combo */}
+        <div className={cn('shrink-0 flex flex-col items-center gap-1', effectAnim?.target === 'player' && effectAnim.type === 'attack' && 'animate-shake')}>
+          <TowerVisual tower={me.tower} wall={me.wall} label={me.name} />
           {me.comboCounter > 0 && me.lastFactionPlayed && (
-            <div className="border border-primary/40 rounded px-2 py-1 bg-primary/10 text-center">
-              <p className="font-heading text-[10px] text-muted-foreground">Combo</p>
-              <p className="font-heading text-sm text-primary font-bold">
+            <div className="border border-primary/40 rounded px-1.5 py-0.5 bg-primary/10 text-center">
+              <p className="font-heading text-[9px] text-muted-foreground">Combo</p>
+              <p className="font-heading text-xs text-primary font-bold">
                 {me.comboCounter}/2 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
-              </p>
-              <p className="font-heading text-[9px] text-muted-foreground">
-                ještě {2 - me.comboCounter} {2 - me.comboCounter === 1 ? 'karta' : 'karty'}
               </p>
             </div>
           )}
-        </div>
-
-        {/* Right towers (me) */}
-        <div className={cn('shrink-0', effectAnim?.target === 'player' && effectAnim.type === 'attack' && 'animate-shake')}>
-          <TowerVisual tower={me.tower} wall={me.wall} label={me.name} />
         </div>
       </div>
 
