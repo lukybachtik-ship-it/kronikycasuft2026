@@ -86,9 +86,9 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
         'relative rounded-sm border-2 flex flex-col cursor-pointer transition-all duration-200 select-none group overflow-hidden',
         factionAccentColors[faction] || 'border-border',
         `bg-gradient-to-b ${factionBgGradients[faction] || factionBgGradients.neutral}`,
-        isSmall ? 'w-24 h-36 text-[10px]' : 'w-36 h-56',
+        isSmall ? 'w-24 h-36 text-[10px]' : 'w-[8.5rem] h-[13.5rem]',
         canPlay
-          ? 'hover:-translate-y-3 hover:shadow-lg hover:shadow-primary/30 hover:border-primary/50'
+          ? 'hover:-translate-y-3 hover:shadow-lg hover:shadow-primary/30 hover:border-primary/50 active:-translate-y-1'
           : 'opacity-50 cursor-not-allowed',
       )}
       onClick={() => canPlay && onPlay?.()}
@@ -155,16 +155,16 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
         </p>
       </div>
 
-      {/* === ACTION BUTTONS (visible on hover) === */}
-      {(onDiscard || onSetTrap) && (
+      {/* === ACTION BUTTONS (always visible for touch support) === */}
+      {(onDiscard || onSetTrap) && canPlay && (
         <div className={cn(
-          'absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-t from-black/80 to-transparent pt-4',
+          'absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1 bg-gradient-to-t from-black/80 to-transparent pt-3',
         )}>
           {card.isReaction && onSetTrap && (
             <button
               onClick={(e) => { e.stopPropagation(); onSetTrap(); }}
               className={cn(
-                'rounded px-2 py-0.5 bg-accent text-accent-foreground font-heading',
+                'rounded px-2 py-1 bg-accent text-accent-foreground font-heading touch-manipulation',
                 isSmall ? 'text-[7px]' : 'text-[9px]'
               )}
             >
@@ -175,7 +175,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
             <button
               onClick={(e) => { e.stopPropagation(); onDiscard(); }}
               className={cn(
-                'rounded px-2 py-0.5 bg-destructive/80 text-destructive-foreground font-heading',
+                'rounded px-2 py-1 bg-destructive/80 text-destructive-foreground font-heading touch-manipulation',
                 isSmall ? 'text-[7px]' : 'text-[9px]'
               )}
             >

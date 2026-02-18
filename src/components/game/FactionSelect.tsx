@@ -33,7 +33,9 @@ export function FactionSelect({ onSelect, selectedFaction }: FactionSelectProps)
             className={cn(
               'card-gothic border-2 rounded p-4 text-left transition-all duration-200',
               factionStyles[faction],
-              isSelected && 'ring-2 ring-primary shadow-lg shadow-primary/20'
+              isSelected
+                ? 'border-[hsl(38,60%,50%)] ring-2 ring-[hsl(38,60%,50%)] shadow-[0_0_16px_hsl(38,60%,50%,0.4)] bg-[hsl(38,60%,50%)]/5'
+                : ''
             )}
           >
             <div className="flex items-center gap-2 mb-2">
@@ -42,8 +44,8 @@ export function FactionSelect({ onSelect, selectedFaction }: FactionSelectProps)
             </div>
             <p className="text-sm text-foreground/80 mb-2">{info.description}</p>
             <div className="text-xs space-y-1">
-              <p className="text-green-400">✦ {info.strength}</p>
-              <p className="text-red-400">✦ {info.weakness}</p>
+              <p className="text-accent-foreground">✦ {info.strength}</p>
+              <p className="text-destructive">✦ {info.weakness}</p>
             </div>
             <div className="mt-2 text-xs text-primary/80 border-t border-border/30 pt-1">
               <span className="font-heading">Combo: {info.comboName}</span> — {info.comboEffect}
