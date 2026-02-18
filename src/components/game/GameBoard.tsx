@@ -23,9 +23,9 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
   const isMyTurn = gameState.currentTurn === playerNumber;
 
   return (
-    <div className="flex flex-col h-screen stone-texture overflow-hidden">
+    <div className="flex flex-col h-[100dvh] stone-texture overflow-auto">
       {/* Opponent stats */}
-      <div className={cn('p-3 relative', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
+      <div className={cn('p-2 sm:p-3 relative shrink-0', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
         <PlayerStats player={opponent} isOpponent isActive={!isMyTurn} />
         {effectAnim?.target === 'opponent' && (
           <EffectAnimation effect={effectAnim.type} target="opponent" />
@@ -33,14 +33,14 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       </div>
 
       {/* Battle field */}
-      <div className="flex-1 flex items-center justify-center gap-12 relative px-8">
+      <div className="flex-1 flex items-center justify-center gap-4 sm:gap-12 relative px-2 sm:px-8 min-h-0">
         {/* Left towers (opponent) */}
-        <div className={cn(effectAnim?.target === 'opponent' && effectAnim.type === 'destroy' && 'animate-shake')}>
+        <div className={cn('shrink-0', effectAnim?.target === 'opponent' && effectAnim.type === 'destroy' && 'animate-shake')}>
           <TowerVisual tower={opponent.tower} wall={opponent.wall} isLeft label={opponent.name} />
         </div>
 
         {/* Center area */}
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-2 sm:gap-3 min-w-0">
           {/* Triggered reaction notification */}
           <AnimatePresence>
             {triggeredReaction && (
@@ -48,9 +48,9 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
                 initial={{ scale: 0, rotate: -10 }}
                 animate={{ scale: 1, rotate: 0 }}
                 exit={{ scale: 0, opacity: 0 }}
-                className="mb-2"
+                className="mb-1"
               >
-                <div className="border-2 border-faction-reaction/60 rounded px-3 py-1 bg-faction-reaction/10 text-center">
+                <div className="border-2 border-faction-reaction/60 rounded px-2 py-1 bg-faction-reaction/10 text-center">
                   <p className="font-heading text-[10px] text-faction-reaction font-bold">🪤 PAST AKTIVOVÁNA!</p>
                   <p className="font-heading text-xs text-foreground">{triggeredReaction.name}</p>
                 </div>
@@ -84,7 +84,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
 
           {/* Combo counter */}
           {me.comboCounter > 0 && me.lastFactionPlayed && (
-            <div className="border border-primary/40 rounded px-3 py-1 bg-primary/10 text-center">
+            <div className="border border-primary/40 rounded px-2 py-1 bg-primary/10 text-center">
               <p className="font-heading text-[10px] text-muted-foreground">Combo</p>
               <p className="font-heading text-sm text-primary font-bold">
                 {me.comboCounter}/2 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
@@ -97,18 +97,18 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
         </div>
 
         {/* Right towers (me) */}
-        <div className={cn(effectAnim?.target === 'player' && effectAnim.type === 'attack' && 'animate-shake')}>
+        <div className={cn('shrink-0', effectAnim?.target === 'player' && effectAnim.type === 'attack' && 'animate-shake')}>
           <TowerVisual tower={me.tower} wall={me.wall} label={me.name} />
         </div>
       </div>
 
       {/* Reaction traps zone */}
       {me.reactions.length > 0 && (
-        <div className="px-4 pb-1">
+        <div className="px-2 sm:px-4 pb-1 shrink-0">
           <p className="font-heading text-[9px] text-muted-foreground mb-1 text-center">🪤 Nastražené pasti</p>
           <div className="flex justify-center gap-1">
             {me.reactions.map((_, i) => (
-              <div key={i} className="w-8 h-12 rounded border border-faction-reaction/40 bg-faction-reaction/10 flex items-center justify-center">
+              <div key={i} className="w-7 h-10 sm:w-8 sm:h-12 rounded border border-faction-reaction/40 bg-faction-reaction/10 flex items-center justify-center">
                 <span className="text-[10px]">🪤</span>
               </div>
             ))}
@@ -118,7 +118,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
 
       {/* Opponent's visible traps count */}
       {opponent.reactions.length > 0 && (
-        <div className="absolute top-16 right-4">
+        <div className="absolute top-14 sm:top-16 right-2 sm:right-4">
           <div className="flex items-center gap-1 bg-faction-reaction/10 border border-faction-reaction/30 rounded px-2 py-0.5">
             <span className="text-[10px]">🪤</span>
             <span className="font-heading text-[9px] text-faction-reaction">{opponent.reactions.length} past{opponent.reactions.length > 1 ? 'í' : ''}</span>
@@ -127,7 +127,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       )}
 
       {/* My stats */}
-      <div className={cn('px-3 pb-1 relative', effectAnim?.target === 'player' && effectAnim.type === 'defense' && 'animate-glow-pulse')}>
+      <div className={cn('px-2 sm:px-3 pb-1 relative shrink-0', effectAnim?.target === 'player' && effectAnim.type === 'defense' && 'animate-glow-pulse')}>
         <PlayerStats player={me} isActive={isMyTurn} />
         {effectAnim?.target === 'player' && (
           <EffectAnimation effect={effectAnim.type} target="player" />
@@ -135,8 +135,8 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       </div>
 
       {/* Hand */}
-      <div className="px-4 pb-4 pt-2">
-        <div className="flex justify-center gap-2 flex-wrap">
+      <div className="px-2 sm:px-4 pb-3 sm:pb-4 pt-1 sm:pt-2 shrink-0">
+        <div className="flex justify-center gap-1.5 sm:gap-2 flex-wrap">
           {me.hand.map((card, i) => (
             <motion.div
               key={`${card.id}-${i}`}
