@@ -150,7 +150,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
         'px-1.5 pb-1 border-t border-border/20',
         isSmall ? 'px-1' : 'px-2 pb-1.5'
       )}>
-        <p className={cn('italic text-muted-foreground/70 leading-tight', isSmall ? 'text-[6px]' : 'text-[8px]')}>
+        <p className={cn('italic text-muted-foreground/70 leading-tight', isSmall ? 'text-[7px]' : 'text-[10px]')}>
           {card.flavorText}
         </p>
       </div>

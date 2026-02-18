@@ -7,6 +7,7 @@ import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
 import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus, drawCards } from '@/game/gameLogic';
+import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
@@ -543,28 +544,41 @@ const Index = () => {
   if ((mp.status === 'playing' || mp.status === 'finished') && mp.gameState?.winner) {
     const winner = mp.gameState.winner === 1 ? mp.gameState.player1 : mp.gameState.player2;
     const isWinner = mp.gameState.winner === mp.playerNumber;
+    const winCard = mp.gameState.lastPlayedCard;
     return (
-      <div className="min-h-screen stone-texture flex items-center justify-center">
+      <div className="min-h-screen stone-texture flex items-center justify-center p-4">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="card-gothic p-8 rounded text-center max-w-md"
+          className="card-gothic p-6 sm:p-8 rounded text-center max-w-md w-full"
         >
-          <h1 className="font-medieval text-4xl text-primary text-glow mb-4">
+          <h1 className="font-medieval text-3xl sm:text-4xl text-primary text-glow mb-4">
             {isWinner ? '🏆 Vítězství!' : '💀 Porážka!'}
           </h1>
-          <p className="font-heading text-lg text-foreground mb-1">
-            {mp.gameState.winCondition === 'destruction' ? '⚔️ Zničení věže' : '🏰 Stavba dokončena'}
+          <p className="font-heading text-base sm:text-lg text-foreground mb-1">
+            {mp.gameState.winCondition === 'destruction' ? '⚔️ Zničení věže' :
+             mp.gameState.winCondition === 'construction' ? '🏰 Stavba dokončena' :
+             mp.gameState.winCondition === 'dominance' ? '👑 Dominance' : '🏆 Vítězství'}
           </p>
-          <p className="font-heading text-xl text-foreground mb-2">
+          <p className="font-heading text-lg sm:text-xl text-foreground mb-2">
             Vítěz: {winner.name}
           </p>
-          <p className="text-muted-foreground mb-6">
+          <p className="text-muted-foreground mb-4">
             {mp.gameState.winCondition === 'destruction'
               ? 'Soupeřova věž byla zničena!'
-              : 'Věž dosáhla výšky 50!'}
+              : mp.gameState.winCondition === 'construction'
+              ? 'Věž dosáhla výšky 50!'
+              : 'Celkové zdroje dosáhly 150!'}
           </p>
-          <Button onClick={handlePlayAgain} className="font-heading">
+          {winCard && (
+            <div className="mb-4 flex justify-center">
+              <div className="text-center">
+                <p className="font-heading text-xs text-muted-foreground mb-2">Poslední zahraná karta:</p>
+                <GameCard card={winCard} canPlay={false} />
+              </div>
+            </div>
+          )}
+          <Button onClick={handlePlayAgain} className="font-heading w-full sm:w-auto">
             Hrát znovu
           </Button>
         </motion.div>
