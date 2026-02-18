@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { GameState, Card } from '@/game/types';
 import { canPlayCard } from '@/game/gameLogic';
 import { PlayerStats } from './PlayerStats';
@@ -6,6 +7,9 @@ import { GameCard } from './GameCard';
 import { EffectAnimation, EffectType } from './EffectAnimation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import type { PendingAction } from '@/pages/Index';
 
 interface GameBoardProps {
   gameState: GameState;
@@ -15,12 +19,17 @@ interface GameBoardProps {
   onSetTrap?: (cardIndex: number) => void;
   effectAnim?: { type: EffectType; target: 'player' | 'opponent' } | null;
   triggeredReaction?: Card | null;
+  pendingAction?: PendingAction | null;
+  onPendingDiscard?: (selectedIndices: number[]) => void;
+  onOptionalPayment?: (accepted: boolean) => void;
 }
 
-export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction }: GameBoardProps) {
+export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment }: GameBoardProps) {
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
+  const [viewingTrap, setViewingTrap] = useState<Card | null>(null);
+  const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
 
   return (
     <div className="flex flex-col h-[100dvh] stone-texture overflow-auto">
@@ -98,15 +107,19 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
         </div>
       </div>
 
-      {/* Reaction traps zone */}
+      {/* Reaction traps zone - clickable to view details */}
       {me.reactions.length > 0 && (
         <div className="px-2 sm:px-4 pb-1 shrink-0">
-          <p className="font-heading text-[9px] text-muted-foreground mb-1 text-center">🪤 Nastražené pasti</p>
+          <p className="font-heading text-[9px] text-muted-foreground mb-1 text-center">🪤 Nastražené pasti (klikni pro detail)</p>
           <div className="flex justify-center gap-1">
-            {me.reactions.map((_, i) => (
-              <div key={i} className="w-7 h-10 sm:w-8 sm:h-12 rounded border border-faction-reaction/40 bg-faction-reaction/10 flex items-center justify-center">
+            {me.reactions.map((reaction, i) => (
+              <button
+                key={i}
+                onClick={() => setViewingTrap(reaction)}
+                className="w-7 h-10 sm:w-8 sm:h-12 rounded border border-faction-reaction/40 bg-faction-reaction/10 flex items-center justify-center hover:border-faction-reaction hover:bg-faction-reaction/20 transition-colors cursor-pointer touch-manipulation"
+              >
                 <span className="text-[10px]">🪤</span>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -151,6 +164,82 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
           ))}
         </div>
       </div>
+
+      {/* Trap detail dialog */}
+      <Dialog open={!!viewingTrap} onOpenChange={() => setViewingTrap(null)}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle className="font-heading">🪤 {viewingTrap?.name}</DialogTitle>
+            <DialogDescription className="text-foreground/80">
+              {viewingTrap?.specialRule}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground italic">{viewingTrap?.flavorText}</p>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pending action: discard choice dialog */}
+      <Dialog open={!!pendingAction && (pendingAction.type === 'discard_from_hand' || pendingAction.type === 'spy_discard')} onOpenChange={() => {}}>
+        <DialogContent className="max-w-lg" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">{pendingAction?.description}</DialogTitle>
+            <DialogDescription>Vyber kartu, kterou chceš zahodit</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2 justify-center py-2">
+            {pendingAction?.cards.map((card, i) => (
+              <div
+                key={`${card.id}-${i}`}
+                className={cn(
+                  'cursor-pointer transition-all touch-manipulation',
+                  selectedDiscardIndex === i ? 'ring-2 ring-primary scale-105' : 'opacity-70 hover:opacity-100'
+                )}
+                onClick={() => setSelectedDiscardIndex(i)}
+              >
+                <GameCard card={card} canPlay={true} isSmall />
+              </div>
+            ))}
+          </div>
+          <Button
+            disabled={selectedDiscardIndex === null}
+            onClick={() => {
+              if (selectedDiscardIndex !== null && onPendingDiscard) {
+                onPendingDiscard([selectedDiscardIndex]);
+                setSelectedDiscardIndex(null);
+              }
+            }}
+            className="w-full font-heading"
+          >
+            Zahodit vybranou kartu
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pending action: optional payment dialog */}
+      <Dialog open={!!pendingAction && pendingAction.type === 'optional_payment'} onOpenChange={() => {}}>
+        <DialogContent className="max-w-sm" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">{pendingAction?.description}</DialogTitle>
+            <DialogDescription>
+              Máš {pendingAction?.paymentResource === 'materials' ? '🧱' : '✨'} {pendingAction?.paymentCost} na zaplacení?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => onOptionalPayment?.(true)}
+              className="flex-1 font-heading"
+            >
+              ✅ Ano, zaplať
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => onOptionalPayment?.(false)}
+              className="flex-1 font-heading"
+            >
+              ❌ Ne, díky
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
