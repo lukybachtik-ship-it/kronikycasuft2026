@@ -47,26 +47,35 @@ export function applyIncome(player: PlayerState): PlayerState {
   };
 }
 
+export function getEffectiveCost(player: PlayerState, card: Card): number {
+  if (card.id === 117) return 0; // free
+  let cost = card.cost;
+  // Rychlá oprava (523): costs 1 less when wall = 0
+  if (card.id === 523 && player.wall === 0) cost = Math.max(0, cost - 1);
+  return cost;
+}
+
 export function canPlayCard(player: PlayerState, card: Card): boolean {
   const resource = card.resourceType === 'materials' ? player.materials
     : card.resourceType === 'faith' ? player.faith
     : player.army;
   
-  // Special: Záplata na tunice (ID 117) can be played for free
-  if (card.id === 117) return true;
   // Special: Decimace (ID 418) requires 5 army resources
   if (card.id === 418) return player.army >= 5;
+  // Obchod s kořením (415): requires wall > 10
+  if (card.id === 415 && player.wall <= 10) return false;
   
-  return resource >= card.cost;
+  return resource >= getEffectiveCost(player, card);
 }
 
 export function payCardCost(player: PlayerState, card: Card): PlayerState {
   const p = { ...player };
-  if (card.id === 117) return p; // free
+  const cost = getEffectiveCost(player, card);
+  if (cost === 0) return p;
   
-  if (card.resourceType === 'materials') p.materials -= card.cost;
-  else if (card.resourceType === 'faith') p.faith -= card.cost;
-  else p.army -= card.cost;
+  if (card.resourceType === 'materials') p.materials -= cost;
+  else if (card.resourceType === 'faith') p.faith -= cost;
+  else p.army -= cost;
   
   return p;
 }
