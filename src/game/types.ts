@@ -46,6 +46,10 @@ export interface GameState {
   winner: 1 | 2 | null;
   winCondition: 'destruction' | 'construction' | 'dominance' | null;
   turnNumber: number;
+  skipTurns?: { player1: number; player2: number };
+  halfDamageNextTurn?: { player1: boolean; player2: boolean };
+  towerImmuneFaith?: { player1: boolean; player2: boolean };
+  cannotAttackTower?: { player1: boolean; player2: boolean };
 }
 
 export interface GameRoom {
