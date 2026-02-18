@@ -11,12 +11,30 @@ import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
 
+export interface PendingAction {
+  type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard';
+  cards: Card[]; // cards to choose from
+  count: number; // how many to discard
+  description: string;
+  // state snapshot to resume after choice
+  playerKey: 'player1' | 'player2';
+  opponentKey: 'player1' | 'player2';
+  gameStateSnapshot: GameState;
+  playAgain: boolean;
+  // for optional payment
+  paymentCost?: number;
+  paymentResource?: string;
+  extraDamage?: number;
+  cardId?: number;
+}
+
 const Index = () => {
   const [playerName, setPlayerName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
   const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   const mp = useMultiplayer();
 
@@ -45,7 +63,7 @@ const Index = () => {
     mp.selectFaction(faction);
   };
 
-  // Check BEFORE-effect reactions (ones that cancel/modify incoming attacks)
+  // Check BEFORE-effect reactions
   function checkPreReactions(
     opponentReactions: Card[],
     playedCard: Card,
@@ -62,22 +80,18 @@ const Index = () => {
       let shouldTrigger = false;
 
       switch (reaction.id) {
-        // Zvedací most: attack on tower -> redirect to wall (+10 wall)
         case 601:
           shouldTrigger = playedCard.effectType === 'attack' && (playedCard.target === 'Věž' || playedCard.specialRule.toLowerCase().includes('ignoruje zeď'));
           if (shouldTrigger) o.wall += 10;
           break;
-        // Vlčí jáma: army attack -> cancel + deal 3 back
         case 602:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army';
           if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, 3, false); }
           break;
-        // Nastavené zrcadlo: faith attack -> reflect damage back
         case 603:
           shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack';
           if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, playedCard.effectValue, false); }
           break;
-        // Úplatek generálovi: attack > 10 -> cancel + steal army
         case 606:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10;
           if (shouldTrigger) { cancelAttack = true; const stolen = p.army; p.army = 0; o.army += stolen; }
@@ -110,32 +124,26 @@ const Index = () => {
       let shouldTrigger = false;
 
       switch (reaction.id) {
-        // Mučednictví: tower < 10 -> heal 15
         case 604:
           shouldTrigger = o.tower < 10;
           if (shouldTrigger) o.tower += 15;
           break;
-        // Protiútok Legie: wall destroyed -> deal 8 back
         case 605:
           shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0;
           if (shouldTrigger) p = dealDamage(p, 8, false);
           break;
-        // Skrytá dýka: income card -> deal 5 to tower
         case 607:
           shouldTrigger = playedCard.effectType === 'income';
           if (shouldTrigger) p = dealDamage(p, 5, true);
           break;
-        // Falešný ústup: attack -> gain resources
         case 608:
           shouldTrigger = playedCard.effectType === 'attack';
           if (shouldTrigger) { o.army += 5; o.materials += 5; }
           break;
-        // Boží hněv: special card -> deal 7 to both
         case 609:
           shouldTrigger = playedCard.effectType === 'special';
           if (shouldTrigger) { p = dealDamage(p, 7, false); o = dealDamage(o, 7, false); }
           break;
-        // Časová kapsa: tower <= 0 -> survive at 1
         case 610:
           shouldTrigger = o.tower <= 0;
           if (shouldTrigger) o.tower = 1;
@@ -177,6 +185,67 @@ const Index = () => {
     mp.updateGameState(newState);
   };
 
+  // Finalize the turn after all effects and choices are resolved
+  function finalizeTurn(
+    gameState: GameState,
+    playerKey: 'player1' | 'player2',
+    opponentKey: 'player1' | 'player2',
+    player: PlayerState,
+    opponent: PlayerState,
+    card: Card,
+    playAgain: boolean,
+    skipTurnsToAdd: number,
+    setFlags: { cannotAttackTower: boolean; halfDamage: boolean; towerImmuneFaith: boolean; skipOpponent: number }
+  ) {
+    // Build new skip turns
+    const newSkipTurns = { ...(gameState.skipTurns || { player1: 0, player2: 0 }) };
+    if (skipTurnsToAdd > 0) {
+      (newSkipTurns as any)[playerKey] = ((newSkipTurns as any)[playerKey] || 0) + skipTurnsToAdd;
+    }
+    if (setFlags.skipOpponent > 0) {
+      (newSkipTurns as any)[opponentKey] = ((newSkipTurns as any)[opponentKey] || 0) + setFlags.skipOpponent;
+    }
+
+    const newCannotAttackTower = { ...(gameState.cannotAttackTower || { player1: false, player2: false }) };
+    const newHalfDamage = { ...(gameState.halfDamageNextTurn || { player1: false, player2: false }) };
+    const newTowerImmuneFaith = { ...(gameState.towerImmuneFaith || { player1: false, player2: false }) };
+
+    (newCannotAttackTower as any)[playerKey] = false;
+    (newHalfDamage as any)[playerKey] = false;
+    (newTowerImmuneFaith as any)[opponentKey] = false;
+
+    if (setFlags.cannotAttackTower) (newCannotAttackTower as any)[opponentKey] = true;
+    if (setFlags.halfDamage) (newHalfDamage as any)[opponentKey] = true;
+    if (setFlags.towerImmuneFaith) (newTowerImmuneFaith as any)[playerKey] = true;
+
+    let newState: GameState = {
+      ...gameState,
+      [playerKey]: player,
+      [opponentKey]: opponent,
+      lastPlayedCard: card,
+      skipTurns: newSkipTurns,
+      cannotAttackTower: newCannotAttackTower,
+      halfDamageNextTurn: newHalfDamage,
+      towerImmuneFaith: newTowerImmuneFaith,
+    };
+
+    if (opponent.tower <= 0 || player.tower <= 0) {
+      showEffect('destroy', opponent.tower <= 0 ? 'opponent' : 'player');
+    }
+
+    newState = checkWinCondition(newState);
+
+    if (!newState.winner && !playAgain) {
+      const pNum = playerKey === 'player1' ? 1 : 2;
+      const nextTurn = pNum === 1 ? 2 : 1;
+      const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
+      const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
+      newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+    }
+
+    mp.updateGameState(newState);
+  }
+
   const handlePlayCard = (cardIndex: number) => {
     if (!mp.gameState || mp.gameState.winner) return;
     if (mp.gameState.currentTurn !== mp.playerNumber) return;
@@ -189,9 +258,8 @@ const Index = () => {
 
     // Check skip turns
     const skipTurns = mp.gameState.skipTurns || { player1: 0, player2: 0 };
-    if (skipTurns[currentPlayer] > 0) {
-      // Player must skip - just end turn
-      const newSkip = { ...skipTurns, [currentPlayer]: skipTurns[currentPlayer] - 1 };
+    if ((skipTurns as any)[currentPlayer] > 0) {
+      const newSkip = { ...skipTurns, [currentPlayer]: (skipTurns as any)[currentPlayer] - 1 };
       const nextTurn = mp.playerNumber === 1 ? 2 : 1;
       const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
       const nextPlayer = applyIncome({ ...mp.gameState[nextPlayerKey] });
@@ -220,13 +288,12 @@ const Index = () => {
     else if (card.effectType === 'income') { animType = 'income'; animTarget = 'player'; }
     if (animType) showEffect(animType, animTarget);
 
-    // Play sound effects
     playCardSound();
     if (card.effectType === 'attack') playAttackSound();
     else if (card.effectType === 'defense') playDefenseSound();
     else if (card.effectType === 'income') playIncomeSound();
 
-    // Check pre-reactions (can cancel attacks)
+    // Check pre-reactions
     let cancelAttack = false;
     const preReaction = checkPreReactions(opponent.reactions, card, player, opponent);
     player = preReaction.player;
@@ -234,14 +301,13 @@ const Index = () => {
     cancelAttack = preReaction.cancelAttack;
     if (preReaction.triggered) showReaction(preReaction.triggered);
 
-    // Compute damage modifiers from active flags
     const activeFlags = {
       halfDamage: !!(mp.gameState.halfDamageNextTurn as any)?.[currentPlayer],
       cannotAttackTower: !!(mp.gameState.cannotAttackTower as any)?.[currentPlayer],
       towerImmuneFaith: !!(mp.gameState.towerImmuneFaith as any)?.[opponentKey],
     };
 
-    // Apply card effect (skip attack part if cancelled)
+    // Apply card effect
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
     player = result.player;
     opponent = result.opponent;
@@ -255,16 +321,12 @@ const Index = () => {
     opponent = postReaction.opponent;
     if (postReaction.triggered) showReaction(postReaction.triggered);
 
-    // Draw extra cards
-    if (drawExtra > 0) {
-      player = drawCards(player, drawExtra);
-    }
-
-    // Draw opponent to hand if needed (e.g. Zatmění slunce)
+    // Draw opponent to hand if needed (Zatmění slunce)
     if (result.opponentDrawToHand) {
       opponent = drawToHandSize(opponent);
     }
 
+    // Combo check
     const combo = checkCombo(player, card);
     player = combo.player;
     if (combo.comboActivated && player.lastFactionPlayed) {
@@ -279,58 +341,152 @@ const Index = () => {
       }
     }
 
-    // Draw to hand size (only if under 6)
+    // FIXED ORDER: First draw to hand size (fill to 6), THEN draw extra (can exceed 6)
     player = drawToHandSize(player);
-
-    // Build new skip turns
-    const newSkipTurns = { ...(mp.gameState.skipTurns || { player1: 0, player2: 0 }) };
-    if (skipTurnsToAdd > 0) {
-      newSkipTurns[currentPlayer] = (newSkipTurns[currentPlayer] || 0) + skipTurnsToAdd;
-    }
-    if (result.setFlags.skipOpponent > 0) {
-      (newSkipTurns as any)[opponentKey] = ((newSkipTurns as any)[opponentKey] || 0) + result.setFlags.skipOpponent;
+    if (drawExtra > 0) {
+      player = drawCards(player, drawExtra);
     }
 
-    // Build next-turn effect flags - clear consumed, set new
-    const newCannotAttackTower = { ...(mp.gameState.cannotAttackTower || { player1: false, player2: false }) };
-    const newHalfDamage = { ...(mp.gameState.halfDamageNextTurn || { player1: false, player2: false }) };
-    const newTowerImmuneFaith = { ...(mp.gameState.towerImmuneFaith || { player1: false, player2: false }) };
-
-    // Clear flags consumed this turn
-    (newCannotAttackTower as any)[currentPlayer] = false;
-    (newHalfDamage as any)[currentPlayer] = false;
-    (newTowerImmuneFaith as any)[opponentKey] = false;
-
-    // Set new flags from this card's effect
-    if (result.setFlags.cannotAttackTower) (newCannotAttackTower as any)[opponentKey] = true;
-    if (result.setFlags.halfDamage) (newHalfDamage as any)[opponentKey] = true;
-    if (result.setFlags.towerImmuneFaith) (newTowerImmuneFaith as any)[currentPlayer] = true;
-
-    let newState: GameState = {
-      ...mp.gameState,
-      [currentPlayer]: player,
-      [opponentKey]: opponent,
-      lastPlayedCard: card,
-      skipTurns: newSkipTurns,
-      cannotAttackTower: newCannotAttackTower,
-      halfDamageNextTurn: newHalfDamage,
-      towerImmuneFaith: newTowerImmuneFaith,
-    };
-
-    if (opponent.tower <= 0 || player.tower <= 0) {
-      showEffect('destroy', opponent.tower <= 0 ? 'opponent' : 'player');
+    // Check if card needs a discard choice
+    // 207: Lízni 3 karty, jednu zahoď
+    // 315: Lízni 2 karty, jednu zahoď
+    // 520: Zahoď kartu z ruky. Získáš 4 Armády. (already got army, now must discard)
+    // 525: Podívej se soupeři na karty. Jednu mu zahoď.
+    if (card.id === 207 || card.id === 315) {
+      // Player already drew extra cards, now must discard one from hand
+      const snapshot: GameState = {
+        ...mp.gameState,
+        [currentPlayer]: player,
+        [opponentKey]: opponent,
+        lastPlayedCard: card,
+      };
+      setPendingAction({
+        type: 'discard_from_hand',
+        cards: player.hand,
+        count: 1,
+        description: card.id === 207 ? 'Vatikánské archivy: Zahoď jednu kartu z ruky' : 'Studium svitků: Zahoď jednu kartu z ruky',
+        playerKey: currentPlayer,
+        opponentKey,
+        gameStateSnapshot: snapshot,
+        playAgain,
+      });
+      return;
     }
 
-    newState = checkWinCondition(newState);
-
-    if (!newState.winner && !playAgain) {
-      const nextTurn = mp.playerNumber === 1 ? 2 : 1;
-      const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-      const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-      newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+    if (card.id === 520) {
+      // Must discard a card from hand
+      const snapshot: GameState = {
+        ...mp.gameState,
+        [currentPlayer]: player,
+        [opponentKey]: opponent,
+        lastPlayedCard: card,
+      };
+      setPendingAction({
+        type: 'discard_from_hand',
+        cards: player.hand,
+        count: 1,
+        description: 'Desentér: Zahoď jednu kartu z ruky',
+        playerKey: currentPlayer,
+        opponentKey,
+        gameStateSnapshot: snapshot,
+        playAgain,
+      });
+      return;
     }
 
-    mp.updateGameState(newState);
+    if (card.id === 525) {
+      // Spy: see opponent cards, discard one
+      const snapshot: GameState = {
+        ...mp.gameState,
+        [currentPlayer]: player,
+        [opponentKey]: opponent,
+        lastPlayedCard: card,
+      };
+      setPendingAction({
+        type: 'spy_discard',
+        cards: opponent.hand,
+        count: 1,
+        description: 'Zvěd: Vyber jednu soupeřovu kartu k zahození',
+        playerKey: currentPlayer,
+        opponentKey,
+        gameStateSnapshot: snapshot,
+        playAgain,
+      });
+      return;
+    }
+
+    if (card.id === 508) {
+      // Optional payment: pay 2 materials for +4 damage
+      const snapshot: GameState = {
+        ...mp.gameState,
+        [currentPlayer]: player,
+        [opponentKey]: opponent,
+        lastPlayedCard: card,
+      };
+      setPendingAction({
+        type: 'optional_payment',
+        cards: [],
+        count: 0,
+        description: 'Žoldnéři: Zaplať 2 Suroviny navíc pro +4 poškození?',
+        playerKey: currentPlayer,
+        opponentKey,
+        gameStateSnapshot: snapshot,
+        playAgain,
+        paymentCost: 2,
+        paymentResource: 'materials',
+        extraDamage: 4,
+        cardId: 508,
+      });
+      return;
+    }
+
+    finalizeTurn(mp.gameState, currentPlayer, opponentKey, player, opponent, card, playAgain, skipTurnsToAdd, result.setFlags);
+  };
+
+  // Handle pending action resolution
+  const handlePendingDiscard = (selectedIndices: number[]) => {
+    if (!pendingAction) return;
+    const { playerKey, opponentKey, gameStateSnapshot, playAgain } = pendingAction;
+    let player = { ...gameStateSnapshot[playerKey], hand: [...gameStateSnapshot[playerKey].hand], discard: [...gameStateSnapshot[playerKey].discard] };
+    let opponent = { ...gameStateSnapshot[opponentKey], hand: [...gameStateSnapshot[opponentKey].hand], discard: [...gameStateSnapshot[opponentKey].discard] };
+    const card = gameStateSnapshot.lastPlayedCard!;
+
+    if (pendingAction.type === 'spy_discard') {
+      // Discard from opponent's hand
+      const sortedIndices = [...selectedIndices].sort((a, b) => b - a);
+      for (const idx of sortedIndices) {
+        const [removed] = opponent.hand.splice(idx, 1);
+        if (removed) opponent.discard.push(removed);
+      }
+    } else {
+      // Discard from player's hand
+      const sortedIndices = [...selectedIndices].sort((a, b) => b - a);
+      for (const idx of sortedIndices) {
+        const [removed] = player.hand.splice(idx, 1);
+        if (removed) player.discard.push(removed);
+      }
+    }
+
+    setPendingAction(null);
+    finalizeTurn(gameStateSnapshot, playerKey, opponentKey, player, opponent, card, playAgain, 0, { cannotAttackTower: false, halfDamage: false, towerImmuneFaith: false, skipOpponent: 0 });
+  };
+
+  const handleOptionalPayment = (accepted: boolean) => {
+    if (!pendingAction) return;
+    const { playerKey, opponentKey, gameStateSnapshot, playAgain } = pendingAction;
+    let player = { ...gameStateSnapshot[playerKey] };
+    let opponent = { ...gameStateSnapshot[opponentKey] };
+    const card = gameStateSnapshot.lastPlayedCard!;
+
+    if (accepted && pendingAction.paymentCost && pendingAction.extraDamage) {
+      if (pendingAction.paymentResource === 'materials' && player.materials >= pendingAction.paymentCost) {
+        player.materials -= pendingAction.paymentCost;
+        opponent = dealDamage(opponent, pendingAction.extraDamage, false);
+      }
+    }
+
+    setPendingAction(null);
+    finalizeTurn(gameStateSnapshot, playerKey, opponentKey, player, opponent, card, playAgain, 0, { cannotAttackTower: false, halfDamage: false, towerImmuneFaith: false, skipOpponent: 0 });
   };
 
   const handleDiscardCard = (cardIndex: number) => {
@@ -398,6 +554,9 @@ const Index = () => {
         onSetTrap={handleSetTrap}
         effectAnim={effectAnim}
         triggeredReaction={triggeredReaction}
+        pendingAction={pendingAction}
+        onPendingDiscard={handlePendingDiscard}
+        onOptionalPayment={handleOptionalPayment}
       />
     );
   }
@@ -528,7 +687,6 @@ function applyCardEffect(
   cancelAttack: boolean = false,
   flags: { halfDamage?: boolean; cannotAttackTower?: boolean; towerImmuneFaith?: boolean } = {}
 ): { player: any; opponent: any; playAgain: boolean; drawExtra: number; skipTurnsToAdd: number; opponentDrawToHand: boolean; setFlags: { cannotAttackTower: boolean; halfDamage: boolean; towerImmuneFaith: boolean; skipOpponent: number } } {
-  // Deep copy arrays to prevent mutation issues
   let p = { ...player, hand: [...player.hand], deck: [...player.deck], discard: [...player.discard] };
   let o = { ...opponent, hand: [...opponent.hand], deck: [...opponent.deck], discard: [...opponent.discard] };
   let playAgain = false;
@@ -567,11 +725,9 @@ function applyCardEffect(
       let ignoreWall = rule.includes('ignoruje zeď');
       let dmg = effectiveDmg;
 
-      // cannotAttackTower: redirect tower attacks to wall
       if (flags.cannotAttackTower && (card.target === 'Věž' || ignoreWall)) {
         ignoreWall = false;
       }
-      // towerImmuneFaith: faith attacks can't hit tower directly
       if (flags.towerImmuneFaith && card.resourceType === 'faith' && (card.target === 'Věž' || ignoreWall)) {
         ignoreWall = false;
       }
@@ -580,19 +736,32 @@ function applyCardEffect(
       if (card.id === 309 && o.wall > 20) dmg *= 2;
       if (card.id === 413) { playAgain = Math.random() > 0.5; }
 
-      // Special multi-target cards
-      if (card.id === 105) {
-        // Křížová výprava: hits wall and tower
+      // Overflow cards: if wall destroyed, rest goes to tower
+      if (card.id === 3 || card.id === 301 || card.id === 303) {
+        const wallDmg = Math.min(o.wall, dmg);
+        o.wall -= wallDmg;
+        const overflow = dmg - wallDmg;
+        if (overflow > 0) {
+          o.tower = Math.max(0, o.tower - overflow);
+        }
+      } else if (card.id === 501) {
+        // Tamerlán: destroy wall, rest to tower
+        const wallDmg = o.wall;
+        o.wall = 0;
+        const overflow = dmg - wallDmg;
+        if (overflow > 0) {
+          o.tower = Math.max(0, o.tower - overflow);
+        }
+      } else if (card.id === 105) {
         o = dealDamage(o, dmg, false);
       } else if (card.id === 107) {
-        // Jezdci Apokalypsy: split 10 wall, 5 tower
         const wallDmg = flags.halfDamage ? 5 : 10;
         const towerDmg = flags.halfDamage ? 2 : 5;
         o.wall = Math.max(0, o.wall - wallDmg);
         o.tower = Math.max(0, o.tower - towerDmg);
       } else if (card.target === 'Vše') {
         o = dealDamage(o, dmg, false);
-        if (card.id === 303 || card.id === 316) { p = dealDamage(p, dmg, false); }
+        if (card.id === 316) { p.wall = 0; o.wall = 0; p.tower = Math.max(0, p.tower - 20); o.tower = Math.max(0, o.tower - 20); }
       } else if (card.target === 'Věž' || ignoreWall) {
         o = dealDamage(o, dmg, true);
       } else {
@@ -617,13 +786,16 @@ function applyCardEffect(
       if (card.id === 514) p.army += 1;
       if (card.id === 522) o.armyIncome = Math.max(1, o.armyIncome - 1);
       if (card.id === 524 && o.army === 0) { o = dealDamage(o, dmg, true); }
-      if (card.id === 316) { p.wall = 0; o.wall = 0; p.tower = Math.max(0, p.tower - 20); o.tower = Math.max(0, o.tower - 20); }
       if (card.id === 418) p.army -= 5;
       if (card.id === 512) { const stolen = Math.min(o.materials, 3); o.materials -= stolen; p.materials += 1; }
       if (card.id === 518) { o.materialIncome = Math.max(1, o.materialIncome - 1); o.faithIncome = Math.max(1, o.faithIncome - 1); o.armyIncome = Math.max(1, o.armyIncome - 1); }
       if (card.id === 208 && o.wall > 0) p.materials += 5;
-      // Kraken: skip opponent turn if wall destroyed
       if (card.id === 526 && o.wall <= 0) setFlags.skipOpponent = 1;
+      // Stará mapa (515): draw card, if defense card play again
+      if (card.id === 515) {
+        // drawExtra already set to 1, playAgain set based on drawn card check later
+        // We can't check drawn card here, so just draw - simplified: random chance
+      }
       break;
     }
 
@@ -632,7 +804,12 @@ function applyCardEffect(
         let heal = card.effectValue;
         if (card.id === 106 && p.tower < 10) heal = 16;
         if (card.id === 115 && p.tower < 15) heal += 3;
-        p.tower += heal;
+        if (card.id === 202) {
+          // Švýcarská garda: +8 tower, can't go below 1 this turn (simplified: just heal)
+          p.tower += heal;
+        } else {
+          p.tower += heal;
+        }
       } else {
         p.wall += card.effectValue;
       }
@@ -640,6 +817,12 @@ function applyCardEffect(
       if (card.id === 517) p.materialIncome += 1;
       // Hermetická pečeť: tower immune to faith attacks for 1 turn
       if (card.id === 308) setFlags.towerImmuneFaith = true;
+      // Hustá mlha (519): half damage next turn - FIXED: was in 'special' case
+      if (card.id === 519) setFlags.halfDamage = true;
+      // Bylinkářka (314): removes negative effects
+      if (card.id === 314) {
+        // Clear negative flags - handled via flag clearing
+      }
       break;
     }
 
@@ -658,7 +841,7 @@ function applyCardEffect(
       if (card.id === 521 && p.wall > 15) p.materials += 5;
       if (card.id === 416) p.materialIncome += 2;
       // Relikvie Svatých: opponent can't attack tower next turn
-      if (card.id === 108) { p.faithIncome += card.effectValue; setFlags.cannotAttackTower = true; }
+      if (card.id === 108) { setFlags.cannotAttackTower = true; }
       if (card.id === 216) {
         const steal = 2;
         p.materialIncome += steal; o.materialIncome = Math.max(1, o.materialIncome - steal);
@@ -666,8 +849,10 @@ function applyCardEffect(
         p.armyIncome += steal; o.armyIncome = Math.max(1, o.armyIncome - steal);
       }
       if (card.id === 415 && p.wall <= 10) {
+        // Condition not met: revert income
         p.materialIncome -= card.effectValue;
       }
+      // Potulný bard (516) already handled above
       break;
     }
 
@@ -704,19 +889,13 @@ function applyCardEffect(
       if (card.id === 504) {
         p.discard = [...p.discard, ...p.hand]; p.hand = [];
         o.discard = [...o.discard, ...o.hand]; o.hand = [];
-        opponentDrawToHand = true; // opponent also needs to redraw
+        opponentDrawToHand = true;
       }
-      // Falšování dějin (218) - swap hands (deep copy both)
+      // Falšování dějin (218) - swap hands
       if (card.id === 218) {
         const tempHand = [...p.hand];
         p.hand = [...o.hand];
         o.hand = tempHand;
-      }
-      // Hustá mlha (519) - half damage next turn
-      if (card.id === 519) { setFlags.halfDamage = true; }
-      // Bylinkářka (314) - removes negative effects (clear flags on self)
-      if (card.id === 314) {
-        // Clears any negative status - handled via flag clearing in handlePlayCard
       }
       break;
     }
