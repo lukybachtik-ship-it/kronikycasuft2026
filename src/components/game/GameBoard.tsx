@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GameState, Card } from '@/game/types';
+import { GameState, Card, FACTION_INFO } from '@/game/types';
 import { canPlayCard } from '@/game/gameLogic';
 import { PlayerStats } from './PlayerStats';
 import { TowerVisual } from './TowerVisual';
@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { PendingAction } from '@/pages/Index';
 
 interface GameBoardProps {
@@ -104,6 +105,31 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
               </p>
             </div>
           )}
+          {/* Combo info popover */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <button className="text-[9px] font-heading text-muted-foreground hover:text-foreground transition-colors underline decoration-dotted touch-manipulation">
+                ℹ️ Comba
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-3 text-xs" side="top">
+              <p className="font-heading text-sm text-primary mb-2">Combo efekty</p>
+              <div className="space-y-2">
+                <div>
+                  <p className="font-heading font-semibold text-foreground">
+                    {FACTION_INFO[me.faction].icon} Tvoje: {FACTION_INFO[me.faction].comboName}
+                  </p>
+                  <p className="text-muted-foreground">{FACTION_INFO[me.faction].comboEffect}</p>
+                </div>
+                <div className="border-t border-border pt-2">
+                  <p className="font-heading font-semibold text-foreground">
+                    {FACTION_INFO[opponent.faction].icon} Soupeř: {FACTION_INFO[opponent.faction].comboName}
+                  </p>
+                  <p className="text-muted-foreground">{FACTION_INFO[opponent.faction].comboEffect}</p>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 

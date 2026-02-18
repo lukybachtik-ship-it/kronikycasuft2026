@@ -51,8 +51,8 @@ export function applyCardEffect(
   const setFlags: SetFlags = { cannotAttackTower: false, halfDamage: false, towerImmuneFaith: false, skipOpponent: 0, towerMinimum1: false, clearNegativeEffects: false };
 
   const rule = card.specialRule.toLowerCase();
-  // Don't auto-set playAgain for card 515 (Stará mapa) - it's conditional on drawn card
-  if (rule.includes('hraj znova') && card.id !== 515) playAgain = true;
+  // Don't auto-set playAgain for conditional cards
+  if (rule.includes('hraj znova') && card.id !== 515 && card.id !== 102) playAgain = true;
 
   // Parse draw instructions
   if (rule.includes('lízni 3 karty')) drawExtra += 3;
@@ -91,6 +91,8 @@ export function applyCardEffect(
       if (card.id === 402 && o.army > p.army) dmg += (flags.halfDamage ? 2 : 5);
       if (card.id === 309 && o.wall > 20) dmg *= 2;
       if (card.id === 413) { playAgain = Math.random() > 0.5; }
+      // Úder Archanděla (102): play again only if tower > 20
+      if (card.id === 102 && p.tower > 20) playAgain = true;
 
       // Overflow cards: if wall destroyed, rest goes to tower
       if (card.id === 3 || card.id === 301 || card.id === 303) {
