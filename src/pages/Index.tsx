@@ -9,12 +9,14 @@ import { Faction, WIN_TOWER, Card } from '@/game/types';
 import { applyIncome, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus } from '@/game/gameLogic';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
+import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
 
 const Index = () => {
   const [playerName, setPlayerName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
+  const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
 
   const mp = useMultiplayer();
 
@@ -39,6 +41,7 @@ const Index = () => {
   };
 
   const handleFactionSelect = (faction: Faction) => {
+    setSelectedFaction(faction);
     mp.selectFaction(faction);
   };
 
@@ -127,6 +130,12 @@ const Index = () => {
     else if (card.effectType === 'income') { animType = 'income'; animTarget = 'player'; }
     if (animType) showEffect(animType, animTarget);
 
+    // Play sound effects
+    playCardSound();
+    if (card.effectType === 'attack') playAttackSound();
+    else if (card.effectType === 'defense') playDefenseSound();
+    else if (card.effectType === 'income') playIncomeSound();
+
     const result = applyCardEffect(card, player, opponent);
     player = result.player;
     opponent = result.opponent;
@@ -141,6 +150,7 @@ const Index = () => {
     player = combo.player;
     if (combo.comboActivated && player.lastFactionPlayed) {
       showEffect('combo', 'player');
+      playComboSound();
       const comboResult = applyComboBonus(player, opponent, player.lastFactionPlayed);
       player = comboResult.player;
       opponent = comboResult.opponent;
@@ -261,7 +271,7 @@ const Index = () => {
             </p>
           )}
         </motion.div>
-        <FactionSelect onSelect={handleFactionSelect} selectedFaction={null} />
+        <FactionSelect onSelect={handleFactionSelect} selectedFaction={selectedFaction} />
       </div>
     );
   }
