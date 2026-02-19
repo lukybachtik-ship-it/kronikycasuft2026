@@ -69,7 +69,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
     return (
       <div className={cn(
         'rounded border-2 border-border bg-gradient-to-b from-secondary to-muted flex items-center justify-center',
-        isSmall ? 'w-24 h-36' : 'w-32 h-52'
+        isSmall ? 'w-[4.5rem] h-[6.5rem] sm:w-24 sm:h-36' : 'w-32 h-52'
       )}>
         <span className="font-medieval text-2xl text-muted-foreground">⚙</span>
         <span className="font-heading text-[8px] text-muted-foreground absolute bottom-1">PAST</span>
@@ -86,7 +86,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
         'relative rounded-sm border-2 flex flex-col cursor-pointer transition-all duration-200 select-none group overflow-hidden',
         factionAccentColors[faction] || 'border-border',
         `bg-gradient-to-b ${factionBgGradients[faction] || factionBgGradients.neutral}`,
-        isSmall ? 'w-24 h-36 text-[10px]' : 'w-[8.5rem] h-[13.5rem]',
+        isSmall ? 'w-[4.5rem] h-[6.5rem] sm:w-24 sm:h-36 text-[10px]' : 'w-[8.5rem] h-[13.5rem]',
         canPlay
           ? 'hover:-translate-y-3 hover:shadow-lg hover:shadow-primary/30 hover:border-primary/50 active:-translate-y-1'
           : 'opacity-50 cursor-not-allowed',
