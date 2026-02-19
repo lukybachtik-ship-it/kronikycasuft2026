@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useIsLandscape } from '@/hooks/use-landscape';
 import type { PendingAction } from '@/pages/Index';
 
 interface GameBoardProps {
@@ -31,11 +32,12 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
   const isMyTurn = gameState.currentTurn === playerNumber;
   const [viewingTrap, setViewingTrap] = useState<Card | null>(null);
   const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
+  const isLandscape = useIsLandscape();
 
   return (
     <div className="flex flex-col h-[100dvh] stone-texture overflow-hidden">
       {/* Opponent stats */}
-      <div className={cn('p-1.5 sm:p-3 relative shrink-0', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
+      <div className={cn('relative shrink-0', isLandscape ? 'p-0.5 px-1' : 'p-1.5 sm:p-3', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
         <PlayerStats player={opponent} isOpponent isActive={!isMyTurn} />
         {effectAnim?.target === 'opponent' && (
           <EffectAnimation effect={effectAnim.type} target="opponent" />
@@ -43,7 +45,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       </div>
 
       {/* Battle field */}
-      <div className="flex-1 flex items-center justify-center gap-2 sm:gap-12 relative px-1 sm:px-8 min-h-0">
+      <div className={cn('flex-1 flex items-center justify-center gap-2 sm:gap-12 relative px-1 sm:px-8 min-h-0', isLandscape && 'gap-4')}>
         {/* Opponent's traps indicator */}
         {opponent.reactions.length > 0 && (
           <div className="absolute top-1 right-1 sm:top-2 sm:right-4 z-10">
@@ -161,7 +163,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       )}
 
       {/* My stats */}
-      <div className={cn('px-1.5 sm:px-3 pb-0.5 sm:pb-1 relative shrink-0', effectAnim?.target === 'player' && effectAnim.type === 'defense' && 'animate-glow-pulse')}>
+      <div className={cn('relative shrink-0', isLandscape ? 'px-1 pb-0' : 'px-1.5 sm:px-3 pb-0.5 sm:pb-1', effectAnim?.target === 'player' && effectAnim.type === 'defense' && 'animate-glow-pulse')}>
         <PlayerStats player={me} isActive={isMyTurn} />
         {effectAnim?.target === 'player' && (
           <EffectAnimation effect={effectAnim.type} target="player" />

@@ -5,6 +5,7 @@ import { GameCard } from './GameCard';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsLandscape } from '@/hooks/use-landscape';
 import type { PlayerState } from '@/game/types';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -20,25 +21,27 @@ interface CardHandProps {
 
 export function CardHand({ hand, player, isMyTurn, onPlayCard, onDiscardCard, onSetTrap }: CardHandProps) {
   const isMobile = useIsMobile();
+  const isLandscape = useIsLandscape();
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
   const expandedCard = expandedIndex !== null ? hand[expandedIndex] : null;
   const canPlayExpanded = expandedCard ? isMyTurn && canPlayCard(player, expandedCard) : false;
 
-  if (isMobile) {
-    // Fan layout for mobile
+  if (isMobile || isLandscape) {
     const totalCards = hand.length;
-    const fanAngle = Math.min(8, 40 / totalCards); // degrees per card
-    const totalAngle = fanAngle * (totalCards - 1);
-    const startAngle = -totalAngle / 2;
+    const fanAngle = isLandscape ? Math.min(5, 25 / totalCards) : Math.min(8, 40 / totalCards);
+    const totalAngleSpread = fanAngle * (totalCards - 1);
+    const startAngle = -totalAngleSpread / 2;
+    const cardSpacing = isLandscape ? 22 : 28;
+    const containerHeight = isLandscape ? '70px' : '110px';
 
     return (
       <>
-        <div className="px-1 pb-2 pt-1 shrink-0">
-          <div className="flex justify-center items-end relative" style={{ height: '110px' }}>
+        <div className={cn('px-1 shrink-0', isLandscape ? 'pb-0.5 pt-0' : 'pb-2 pt-1')}>
+          <div className="flex justify-center items-end relative" style={{ height: containerHeight }}>
             {hand.map((card, i) => {
               const angle = startAngle + i * fanAngle;
-              const yOffset = Math.abs(angle) * 0.4; // arc effect
+              const yOffset = Math.abs(angle) * 0.4;
               const playable = isMyTurn && canPlayCard(player, card);
 
               return (
@@ -55,25 +58,28 @@ export function CardHand({ hand, player, isMyTurn, onPlayCard, onDiscardCard, on
                     transform: `rotate(${angle}deg) translateY(${yOffset}px)`,
                     transformOrigin: 'bottom center',
                     zIndex: i,
-                    left: `calc(50% - 36px + ${(i - (totalCards - 1) / 2) * 28}px)`,
+                    left: `calc(50% - 36px + ${(i - (totalCards - 1) / 2) * cardSpacing}px)`,
                   }}
                   onClick={() => setExpandedIndex(i)}
                   whileTap={{ scale: 1.05, y: -10 }}
                 >
-                  <GameCard card={card} canPlay={playable} isSmall />
+                  <GameCard card={card} canPlay={playable} isSmall={isLandscape ? 'tiny' : true} />
                 </motion.div>
               );
             })}
           </div>
         </div>
 
-        {/* Expanded card dialog for mobile */}
+        {/* Expanded card dialog */}
         <Dialog open={expandedIndex !== null} onOpenChange={() => setExpandedIndex(null)}>
-          <DialogContent className="max-w-[200px] p-3 flex flex-col items-center gap-2 bg-transparent border-none shadow-none [&>button]:hidden">
+          <DialogContent className={cn(
+            'p-3 flex items-center gap-3 bg-transparent border-none shadow-none [&>button]:hidden',
+            isLandscape ? 'max-w-[400px] flex-row' : 'max-w-[200px] flex-col'
+          )}>
             {expandedCard && (
               <>
                 <GameCard card={expandedCard} canPlay={canPlayExpanded} />
-                <div className="flex gap-2 w-full">
+                <div className={cn('flex gap-2', isLandscape ? 'flex-col w-28' : 'w-full')}>
                   {canPlayExpanded && (
                     <Button
                       size="sm"
