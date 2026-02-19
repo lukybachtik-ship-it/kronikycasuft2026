@@ -50,6 +50,7 @@ export interface GameState {
   halfDamageNextTurn?: { player1: boolean; player2: boolean };
   towerImmuneFaith?: { player1: boolean; player2: boolean };
   cannotAttackTower?: { player1: boolean; player2: boolean };
+  playLog?: Array<{ turn: number; playerName: string; cardName: string; cardId: number }>;
 }
 
 export interface GameRoom {

@@ -144,7 +144,7 @@ export function applyCardEffect(
       if (card.id === 407) p.wall += 6;
       if (card.id === 502) { o.tower = Math.max(0, o.tower - 8); p.tower = Math.max(0, p.tower - 8); p.materialIncome = Math.max(1, p.materialIncome - 1); p.faithIncome = Math.max(1, p.faithIncome - 1); p.armyIncome = Math.max(1, p.armyIncome - 1); o.materialIncome = Math.max(1, o.materialIncome - 1); o.faithIncome = Math.max(1, o.faithIncome - 1); o.armyIncome = Math.max(1, o.armyIncome - 1); }
       if (card.id === 501) { p.materialIncome = 0; p.faithIncome = 0; p.armyIncome = 0; }
-      if (card.id === 514) p.army += 1;
+      if (card.id === 514) p.armyIncome += 1;
       if (card.id === 522) o.armyIncome = Math.max(1, o.armyIncome - 1);
       if (card.id === 524 && o.army === 0) { o = dealDamage(o, dmg, true); }
       if (card.id === 418) p.army -= 5;

@@ -5,6 +5,7 @@ import { TowerVisual } from './TowerVisual';
 import { GameCard } from './GameCard';
 import { CardHand } from './CardHand';
 import { EffectAnimation, EffectType } from './EffectAnimation';
+import { CardLog } from './CardLog';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { FactionIcon } from './FactionIcon';
@@ -117,7 +118,8 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
               </p>
             </div>
           )}
-          {/* Combo info popover */}
+          {/* Combo info popover + card log */}
+          <div className="flex items-center gap-1">
           <Popover>
             <PopoverTrigger asChild>
               <button className="text-[8px] sm:text-[9px] font-heading text-muted-foreground hover:text-foreground transition-colors underline decoration-dotted touch-manipulation">
@@ -142,6 +144,8 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
               </div>
             </PopoverContent>
           </Popover>
+          <CardLog gameState={gameState} />
+          </div>
         </div>
       </div>
 

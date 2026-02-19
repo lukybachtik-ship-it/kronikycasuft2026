@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      faction_wins: {
+        Row: {
+          created_at: string
+          faction: string
+          id: string
+          updated_at: string
+          wins: number
+        }
+        Insert: {
+          created_at?: string
+          faction: string
+          id?: string
+          updated_at?: string
+          wins?: number
+        }
+        Update: {
+          created_at?: string
+          faction?: string
+          id?: string
+          updated_at?: string
+          wins?: number
+        }
+        Relationships: []
+      }
       game_rooms: {
         Row: {
           code: string

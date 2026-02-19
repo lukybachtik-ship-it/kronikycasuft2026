@@ -17,7 +17,7 @@ export function TowerVisual({ tower, wall, isLeft, label }: TowerVisualProps) {
       {label && (
         <span className="font-heading text-[9px] sm:text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">{label}</span>
       )}
-      <div className={cn('flex items-end gap-0.5 sm:gap-1', isLeft ? 'flex-row' : 'flex-row-reverse')}>
+      <div className={cn('flex items-end gap-0.5 sm:gap-1', isLeft ? 'flex-row-reverse' : 'flex-row')}>
         {/* Wall */}
         <div className="flex flex-col items-center">
           <span className="text-[9px] sm:text-[10px] text-muted-foreground mb-0.5">{wall}</span>
