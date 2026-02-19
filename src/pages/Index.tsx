@@ -300,19 +300,20 @@ const Index = () => {
     // Record faction win if game is over
     if (newState.winner) {
       const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
-      supabase
-        .from('faction_wins')
-        .select('wins')
-        .eq('faction', winnerPlayer.faction)
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            supabase
-              .from('faction_wins')
-              .update({ wins: (data as any).wins + 1 })
-              .eq('faction', winnerPlayer.faction);
-          }
-        });
+      const faction = winnerPlayer.faction;
+      (async () => {
+        const { data, error: selectErr } = await supabase
+          .from('faction_wins')
+          .select('wins')
+          .eq('faction', faction)
+          .single();
+        if (!selectErr && data) {
+          await supabase
+            .from('faction_wins')
+            .update({ wins: (data as any).wins + 1 })
+            .eq('faction', faction);
+        }
+      })();
     }
 
     mp.updateGameState(newState);
