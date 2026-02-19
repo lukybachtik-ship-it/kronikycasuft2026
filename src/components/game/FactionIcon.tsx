@@ -2,7 +2,7 @@ import { Faction } from '@/game/types';
 import romansImg from '@/assets/factions/romans.svg';
 import teutonicImg from '@/assets/factions/teutonic.svg';
 import papalImg from '@/assets/factions/papal.png';
-import philosophersImg from '@/assets/factions/philosophers.jpg';
+import philosophersImg from '@/assets/factions/philosophers.avif';
 import { cn } from '@/lib/utils';
 
 const factionImages: Record<Faction, string> = {
