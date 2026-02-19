@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FactionSelect } from '@/components/game/FactionSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
+import { FactionWins } from '@/components/game/FactionWins';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
@@ -13,6 +14,7 @@ import { applyCardEffect } from '@/game/cardEffects';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
+import { supabase } from '@/lib/supabase';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard';
@@ -242,6 +244,12 @@ const Index = () => {
     // Švýcarská garda (202): tower can't go below 1
     if (setFlags.towerMinimum1 && player.tower < 1) player.tower = 1;
 
+    // Append to play log
+    const newLog = [
+      ...(gameState.playLog || []),
+      { turn: gameState.turnNumber, playerName: player.name, cardName: card.name, cardId: card.id },
+    ];
+
     let newState: GameState = {
       ...gameState,
       [playerKey]: player,
@@ -251,6 +259,7 @@ const Index = () => {
       cannotAttackTower: newCannotAttackTower,
       halfDamageNextTurn: newHalfDamage,
       towerImmuneFaith: newTowerImmuneFaith,
+      playLog: newLog,
     };
 
     if (opponent.tower <= 0 || player.tower <= 0) {
@@ -263,8 +272,47 @@ const Index = () => {
       const pNum = playerKey === 'player1' ? 1 : 2;
       const nextTurn = pNum === 1 ? 2 : 1;
       const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-      const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-      newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+      // Check if next player has skip turns
+      const nextPlayerSkips = (newSkipTurns as any)[nextPlayerKey] || 0;
+      if (nextPlayerSkips > 0) {
+        // Skip that player's turn: decrement their counter and give turn back to current
+        (newSkipTurns as any)[nextPlayerKey] = nextPlayerSkips - 1;
+        newState = { ...newState, skipTurns: { ...newSkipTurns } };
+        // Next player still gets income even when skipped
+        const skippedPlayer = applyIncome({ ...newState[nextPlayerKey] });
+        // Then give turn back to current player with income
+        const pNum2 = pNum;
+        const currentPlayerWithIncome = applyIncome({ ...newState[playerKey] });
+        newState = {
+          ...newState,
+          [nextPlayerKey]: skippedPlayer,
+          [playerKey]: currentPlayerWithIncome,
+          currentTurn: pNum2 as 1 | 2,
+          phase: 'action',
+          turnNumber: newState.turnNumber + 2,
+        };
+      } else {
+        const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
+        newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+      }
+    }
+
+    // Record faction win if game is over
+    if (newState.winner) {
+      const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
+      supabase
+        .from('faction_wins')
+        .select('wins')
+        .eq('faction', winnerPlayer.faction)
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            supabase
+              .from('faction_wins')
+              .update({ wins: (data as any).wins + 1 })
+              .eq('faction', winnerPlayer.faction);
+          }
+        });
     }
 
     mp.updateGameState(newState);
@@ -279,25 +327,6 @@ const Index = () => {
     let player = { ...mp.gameState[currentPlayer] };
     let opponent = { ...mp.gameState[opponentKey] };
     const card = player.hand[cardIndex];
-
-    // Check skip turns
-    const skipTurns = mp.gameState.skipTurns || { player1: 0, player2: 0 };
-    if ((skipTurns as any)[currentPlayer] > 0) {
-      const newSkip = { ...skipTurns, [currentPlayer]: (skipTurns as any)[currentPlayer] - 1 };
-      const nextTurn = mp.playerNumber === 1 ? 2 : 1;
-      const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-      const nextPlayer = applyIncome({ ...mp.gameState[nextPlayerKey] });
-      mp.updateGameState({
-        ...mp.gameState,
-        [nextPlayerKey]: nextPlayer,
-        currentTurn: nextTurn as 1 | 2,
-        phase: 'action',
-        turnNumber: mp.gameState.turnNumber + 1,
-        skipTurns: newSkip,
-        lastPlayedCard: null,
-      });
-      return;
-    }
 
     player = payCardCost(player, card);
     player = { ...player, hand: [...player.hand] };
@@ -729,6 +758,8 @@ const Index = () => {
             📖 Jak hrát? (Průvodce pro nové hráče)
           </Button>
         </div>
+
+        <FactionWins />
       </motion.div>
 
       <TutorialDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />

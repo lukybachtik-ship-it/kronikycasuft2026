@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Faction, GameState } from '@/game/types';
-import { createGameState, applyIncome } from '@/game/gameLogic';
+import { createGameState } from '@/game/gameLogic';
 
 export type MultiplayerStatus = 'idle' | 'creating' | 'joining' | 'waiting' | 'faction_select' | 'playing' | 'finished' | 'error';
 
@@ -217,7 +217,9 @@ export function useMultiplayer(): UseMultiplayerReturn {
           room.player2_name!,
           room.player2_faction as Faction
         );
-        const withIncome = { ...state, player1: applyIncome(state.player1), phase: 'action' as const };
+        // Player 1 does NOT get income on first turn (balance for going first)
+        // Player 2 gets income as usual when their first turn comes via finalizeTurn
+        const withIncome = { ...state, phase: 'action' as const };
 
         await supabase
           .from('game_states')
