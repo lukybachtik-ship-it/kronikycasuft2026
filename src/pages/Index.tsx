@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FactionSelect } from '@/components/game/FactionSelect';
+import { TutorialDialog } from '@/components/game/TutorialDialog';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
@@ -37,6 +38,7 @@ const Index = () => {
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
   const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
 
   const mp = useMultiplayer();
 
@@ -717,7 +719,19 @@ const Index = () => {
         <p className="text-xs text-muted-foreground mt-6 font-body">
           Online karetní hra pro 2 hráče • 113 karet • 4 frakce
         </p>
+
+        <div className="mt-4">
+          <Button
+            variant="ghost"
+            onClick={() => setTutorialOpen(true)}
+            className="font-heading text-sm text-muted-foreground hover:text-foreground w-full"
+          >
+            📖 Jak hrát? (Průvodce pro nové hráče)
+          </Button>
+        </div>
       </motion.div>
+
+      <TutorialDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </div>
   );
 };
