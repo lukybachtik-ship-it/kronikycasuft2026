@@ -1,4 +1,4 @@
-import { PlayerState } from '@/game/types';
+import { PlayerState, FACTION_INFO } from '@/game/types';
 import { cn } from '@/lib/utils';
 
 interface PlayerStatsProps {
@@ -8,40 +8,55 @@ interface PlayerStatsProps {
 }
 
 export function PlayerStats({ player, isOpponent, isActive }: PlayerStatsProps) {
+  const factionInfo = FACTION_INFO[player.faction];
+
   return (
     <div className={cn(
-      'flex items-center gap-1.5 sm:gap-3 px-2 sm:px-4 py-1.5 sm:py-2 rounded card-gothic',
+      'rounded card-gothic px-2 py-1.5 sm:px-4 sm:py-2',
       isActive && 'ring-2 ring-primary/60',
-      isOpponent && 'flex-row-reverse'
     )}>
-      {/* Name */}
-      <div className="flex flex-col items-center min-w-[40px] sm:min-w-[60px]">
-        <span className="font-heading text-xs sm:text-sm font-semibold text-foreground truncate max-w-[50px] sm:max-w-none">{player.name}</span>
-        <span className="text-[10px] sm:text-xs text-muted-foreground">{player.faction === 'romans' ? '⚔️' : player.faction === 'teutonic' ? '🛡️' : player.faction === 'papal' ? '🐍' : '🔮'}</span>
+      {/* Row 1: Name + Tower + Wall */}
+      <div className={cn('flex items-center gap-2 sm:gap-3', isOpponent && 'flex-row-reverse')}>
+        <div className="flex items-center gap-1 min-w-0">
+          <span className="text-sm sm:text-base">{factionInfo.icon}</span>
+          <span className="font-heading text-xs sm:text-sm font-semibold text-foreground truncate max-w-[60px] sm:max-w-none">
+            {player.name}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
+          <InlineStat icon="🏰" value={player.tower} color="text-tower" />
+          <InlineStat icon="🧱" value={player.wall} color="text-wall" />
+        </div>
       </div>
 
-      {/* Tower & Wall */}
-      <div className="flex gap-1 sm:gap-2">
-        <StatBox label="🏰" value={player.tower} color="text-tower" />
-        <StatBox label="🧱" value={player.wall} color="text-wall" />
-      </div>
-
-      {/* Resources */}
-      <div className="flex gap-1 sm:gap-2">
-        <StatBox label="🧱" value={player.materials} sub={`+${player.materialIncome}`} color="text-resource-materials" />
-        <StatBox label="✨" value={player.faith} sub={`+${player.faithIncome}`} color="text-resource-faith" />
-        <StatBox label="⚔️" value={player.army} sub={`+${player.armyIncome}`} color="text-resource-army" />
+      {/* Row 2: Resources with income */}
+      <div className={cn(
+        'flex items-center gap-2 sm:gap-3 mt-1 pt-1 border-t border-border/30',
+        isOpponent && 'flex-row-reverse'
+      )}>
+        <ResourceStat icon="🧱" value={player.materials} income={player.materialIncome} color="text-resource-materials" />
+        <ResourceStat icon="✨" value={player.faith} income={player.faithIncome} color="text-resource-faith" />
+        <ResourceStat icon="⚔️" value={player.army} income={player.armyIncome} color="text-resource-army" />
       </div>
     </div>
   );
 }
 
-function StatBox({ label, value, sub, color }: { label: string; value: number; sub?: string; color?: string }) {
+function InlineStat({ icon, value, color }: { icon: string; value: number; color?: string }) {
   return (
-    <div className="flex flex-col items-center min-w-[32px] sm:min-w-[40px] bg-background/30 rounded px-1 sm:px-1.5 py-0.5">
-      <span className="text-[10px] sm:text-xs">{label}</span>
+    <div className="flex items-center gap-0.5">
+      <span className="text-xs">{icon}</span>
       <span className={cn('font-heading text-sm sm:text-lg font-bold', color)}>{value}</span>
-      {sub && <span className="text-[8px] sm:text-[10px] text-muted-foreground">{sub}</span>}
+    </div>
+  );
+}
+
+function ResourceStat({ icon, value, income, color }: { icon: string; value: number; income: number; color?: string }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      <span className="text-[10px] sm:text-xs">{icon}</span>
+      <span className={cn('font-heading text-sm sm:text-base font-bold', color)}>{value}</span>
+      <span className="text-[9px] sm:text-[10px] text-muted-foreground">+{income}</span>
     </div>
   );
 }
