@@ -1,5 +1,6 @@
 import { PlayerState, FACTION_INFO } from '@/game/types';
 import { cn } from '@/lib/utils';
+import { FactionIcon } from './FactionIcon';
 
 interface PlayerStatsProps {
   player: PlayerState;
@@ -18,7 +19,7 @@ export function PlayerStats({ player, isOpponent, isActive }: PlayerStatsProps) 
       {/* Row 1: Name + Tower + Wall */}
       <div className={cn('flex items-center gap-2 sm:gap-3', isOpponent && 'flex-row-reverse')}>
         <div className="flex items-center gap-1 min-w-0">
-          <span className="text-sm sm:text-base">{factionInfo.icon}</span>
+          <FactionIcon faction={player.faction} size="sm" />
           <span className="font-heading text-xs sm:text-sm font-semibold text-foreground truncate max-w-[60px] sm:max-w-none">
             {player.name}
           </span>

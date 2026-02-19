@@ -7,6 +7,7 @@ import { CardHand } from './CardHand';
 import { EffectAnimation, EffectType } from './EffectAnimation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { FactionIcon } from './FactionIcon';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -112,7 +113,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
             <div className="border border-primary/40 rounded px-1 py-0.5 bg-primary/10 text-center">
               <p className="font-heading text-[8px] sm:text-[9px] text-muted-foreground">Combo</p>
               <p className="font-heading text-[10px] sm:text-xs text-primary font-bold">
-                {me.comboCounter}/2 {me.lastFactionPlayed === 'romans' ? '⚔️' : me.lastFactionPlayed === 'teutonic' ? '🛡️' : me.lastFactionPlayed === 'papal' ? '🐍' : '🔮'}
+                {me.comboCounter}/2 <FactionIcon faction={me.lastFactionPlayed} size="xs" />
               </p>
             </div>
           )}
@@ -128,13 +129,13 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
               <div className="space-y-1.5">
                 <div>
                   <p className="font-heading font-semibold text-foreground text-[10px] sm:text-xs">
-                    {FACTION_INFO[me.faction].icon} Tvoje: {FACTION_INFO[me.faction].comboName}
+                    <FactionIcon faction={me.faction} size="xs" /> Tvoje: {FACTION_INFO[me.faction].comboName}
                   </p>
                   <p className="text-muted-foreground text-[9px] sm:text-[10px]">{FACTION_INFO[me.faction].comboEffect}</p>
                 </div>
                 <div className="border-t border-border pt-1.5">
                   <p className="font-heading font-semibold text-foreground text-[10px] sm:text-xs">
-                    {FACTION_INFO[opponent.faction].icon} Soupeř: {FACTION_INFO[opponent.faction].comboName}
+                    <FactionIcon faction={opponent.faction} size="xs" /> Soupeř: {FACTION_INFO[opponent.faction].comboName}
                   </p>
                   <p className="text-muted-foreground text-[9px] sm:text-[10px]">{FACTION_INFO[opponent.faction].comboEffect}</p>
                 </div>

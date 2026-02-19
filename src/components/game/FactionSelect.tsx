@@ -1,6 +1,7 @@
 import { Faction, FACTION_INFO } from '@/game/types';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
+import { FactionIcon } from './FactionIcon';
 
 interface FactionSelectProps {
   onSelect: (faction: Faction) => void;
@@ -39,7 +40,7 @@ export function FactionSelect({ onSelect, selectedFaction }: FactionSelectProps)
             )}
           >
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">{info.icon}</span>
+              <FactionIcon faction={faction} size="lg" />
               <h3 className="font-heading font-bold text-foreground">{info.name}</h3>
             </div>
             <p className="text-sm text-foreground/80 mb-2">{info.description}</p>
