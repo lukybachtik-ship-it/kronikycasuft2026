@@ -163,6 +163,7 @@ export function applyCardEffect(
     }
 
     case 'defense': {
+      const wallBefore = p.wall;
       if (card.target === 'Věž') {
         let heal = card.effectValue;
         if (card.id === 106 && p.tower < 10) heal = 16;
@@ -187,7 +188,7 @@ export function applyCardEffect(
       if (card.id === 121 && p.tower < 15) p.wall += 6; // Kastelán: PODMÍNKA
       if (card.id === 222 && p.faith > 8) p.wall += 6; // Patronát: PODMÍNKA
       if (card.id === 537) p.tower += 3; // Strážní věžička: LÉČENÍ 3 Věž
-      if (card.id === 543 && p.wall < 5) p.tower += 5; // Pevnost: PODMÍNKA
+      if (card.id === 543 && wallBefore < 5) p.tower += 5; // Pevnost: PODMÍNKA (checks wall before adding)
       break;
     }
 

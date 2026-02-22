@@ -481,8 +481,381 @@ describe('dealDamage', () => {
     expect(t.tower).toBe(12);
   });
 
-  it('tower can\'t go below 0', () => {
+   it('tower can\'t go below 0', () => {
     const t = dealDamage(makePlayer({ wall: 0, tower: 5 }), 20);
     expect(t.tower).toBe(0);
+  });
+});
+
+// ============ New cards: Romans 419-423 ============
+
+describe('New Roman cards (419-423)', () => {
+  it('419 (Stavba Limes) +12 wall + materialIncome +1', () => {
+    const card = findCard(419);
+    const p = makePlayer({ wall: 5, materialIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(17); // 5 + 12
+    expect(r.player.materialIncome).toBe(3); // 2 + 1
+  });
+
+  it('420 (Aquila Legionis) ÚTOK 10 + conditional PRŮRAZ 5 when wall > 15', () => {
+    const card = findCard(420);
+    const p = makePlayer({ wall: 20 });
+    const o = makePlayer({ wall: 15, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(5); // 15 - 10
+    expect(r.opponent.tower).toBe(15); // 20 - 5 (PRŮRAZ)
+  });
+
+  it('420 no PRŮRAZ when wall <= 15', () => {
+    const card = findCard(420);
+    const p = makePlayer({ wall: 10 });
+    const o = makePlayer({ wall: 15, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(5);
+    expect(r.opponent.tower).toBe(20); // no pierce
+  });
+
+  it('421 (Vojenský tábor) +1 armyIncome + 5 wall', () => {
+    const card = findCard(421);
+    const p = makePlayer({ armyIncome: 2, wall: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.armyIncome).toBe(3);
+    expect(r.player.wall).toBe(10);
+  });
+
+  it('422 (Katapulta) PRŮRAZ 6 + conditional ÚTOK 8 when army > 10', () => {
+    const card = findCard(422);
+    const p = makePlayer({ army: 15 });
+    const o = makePlayer({ wall: 10, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.tower).toBe(14); // 20 - 6 (pierce)
+    expect(r.opponent.wall).toBe(2); // 10 - 8 (bonus wall attack)
+  });
+
+  it('422 no bonus when army <= 10', () => {
+    const card = findCard(422);
+    const p = makePlayer({ army: 8 });
+    const o = makePlayer({ wall: 10, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.tower).toBe(14);
+    expect(r.opponent.wall).toBe(10); // no bonus attack
+  });
+
+  it('423 (Diktátor Říma) ZISK 12 Surovin + PŘÍJEM +1 Armáda', () => {
+    const card = findCard(423);
+    const p = makePlayer({ materials: 5, armyIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.materials).toBe(17); // 5 + 12
+    expect(r.player.armyIncome).toBe(3); // 2 + 1
+  });
+});
+
+// ============ New cards: Teutonic 119-123 ============
+
+describe('New Teutonic cards (119-123)', () => {
+  it('119 (Řádová knihovna) +2 faithIncome', () => {
+    const card = findCard(119);
+    const p = makePlayer({ faithIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.faithIncome).toBe(4);
+  });
+
+  it('120 (Dobrovolník) OBĚŤ 5 Armády → LÉČENÍ 10 Věž', () => {
+    const card = findCard(120);
+    const p = makePlayer({ army: 10, tower: 15 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.army).toBe(5);
+    expect(r.player.tower).toBe(25);
+  });
+
+  it('121 (Kastelán) POSÍLENÍ 14, +6 when tower < 15', () => {
+    const card = findCard(121);
+    const p = makePlayer({ wall: 5, tower: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(25); // 5 + 14 + 6
+  });
+
+  it('121 no bonus when tower >= 15', () => {
+    const card = findCard(121);
+    const p = makePlayer({ wall: 5, tower: 20 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(19); // 5 + 14
+  });
+
+  it('122 (Posvátná přísaha) +1 armyIncome +1 faithIncome', () => {
+    const card = findCard(122);
+    const p = makePlayer({ armyIncome: 2, faithIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.armyIncome).toBe(3);
+    expect(r.player.faithIncome).toBe(3);
+  });
+
+  it('123 (Inkvizitor) ÚTOK 14 + steals 4 faith when opponent has faith', () => {
+    const card = findCard(123);
+    const p = makePlayer();
+    const o = makePlayer({ wall: 20, faith: 8 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(6); // 20 - 14
+    expect(r.opponent.faith).toBe(4); // 8 - 4
+  });
+
+  it('123 no faith loss when opponent faith = 0', () => {
+    const card = findCard(123);
+    const p = makePlayer();
+    const o = makePlayer({ wall: 20, faith: 0 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(6);
+    expect(r.opponent.faith).toBe(0);
+  });
+});
+
+// ============ New cards: Papal 219-223 ============
+
+describe('New Papal cards (219-223)', () => {
+  it('219 (Kardinál) +2 faithIncome + 3 materials', () => {
+    const card = findCard(219);
+    const p = makePlayer({ faithIncome: 2, materials: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.faithIncome).toBe(4);
+    expect(r.player.materials).toBe(8);
+  });
+
+  it('220 (Papežský agent) steals 4 materials', () => {
+    const card = findCard(220);
+    const p = makePlayer({ materials: 5 });
+    const o = makePlayer({ materials: 10 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.player.materials).toBe(9);
+    expect(r.opponent.materials).toBe(6);
+  });
+
+  it('221 (Anathema) -6 materials -3 faith to opponent + draw 1', () => {
+    const card = findCard(221);
+    const p = makePlayer();
+    const o = makePlayer({ materials: 10, faith: 10 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.materials).toBe(4);
+    expect(r.opponent.faith).toBe(7);
+    expect(r.drawExtra).toBe(1);
+  });
+
+  it('222 (Patronát) LÉČENÍ 8 Věž + POSÍLENÍ 6 when faith > 8', () => {
+    const card = findCard(222);
+    const p = makePlayer({ tower: 10, wall: 5, faith: 12 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.tower).toBe(18);
+    expect(r.player.wall).toBe(11); // 5 + 6
+  });
+
+  it('222 no wall bonus when faith <= 8', () => {
+    const card = findCard(222);
+    const p = makePlayer({ tower: 10, wall: 5, faith: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.tower).toBe(18);
+    expect(r.player.wall).toBe(5);
+  });
+
+  it('223 (Konkláve) +1 all income', () => {
+    const card = findCard(223);
+    const p = makePlayer({ materialIncome: 2, faithIncome: 2, armyIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.materialIncome).toBe(3);
+    expect(r.player.faithIncome).toBe(3);
+    expect(r.player.armyIncome).toBe(3);
+  });
+});
+
+// ============ New cards: Philosophers 319-323 ============
+
+describe('New Philosopher cards (319-323)', () => {
+  it('319 (Alchymistická tinktura) +4 faith +4 tower -2 wall', () => {
+    const card = findCard(319);
+    const p = makePlayer({ faith: 5, tower: 10, wall: 8 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.faith).toBe(9);
+    expect(r.player.tower).toBe(14);
+    expect(r.player.wall).toBe(6);
+  });
+
+  it('320 (Flogiston) ÚTOK 12 + SEBEPOŠKOZENÍ 3 Zeď', () => {
+    const card = findCard(320);
+    const p = makePlayer({ wall: 10 });
+    const o = makePlayer({ wall: 15 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(3); // 15 - 12
+    expect(r.player.wall).toBe(7); // 10 - 3
+  });
+
+  it('321 (Věčná smyčka) playAgain + draw 1 + 2 faith', () => {
+    const card = findCard(321);
+    const p = makePlayer({ faith: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.playAgain).toBe(true);
+    expect(r.drawExtra).toBe(1);
+    expect(r.player.faith).toBe(7);
+  });
+
+  it('322 (Homunkulus) +1 faith +1 army income, +6 army when army < 5', () => {
+    const card = findCard(322);
+    const p = makePlayer({ faithIncome: 2, armyIncome: 2, army: 3 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.faithIncome).toBe(3);
+    expect(r.player.armyIncome).toBe(3);
+    expect(r.player.army).toBe(9); // 3 + 6
+  });
+
+  it('322 no army bonus when army >= 5', () => {
+    const card = findCard(322);
+    const p = makePlayer({ faithIncome: 2, armyIncome: 2, army: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.army).toBe(10);
+  });
+
+  it('323 (Perpetuum Mobile) +2 materialIncome +1 faithIncome', () => {
+    const card = findCard(323);
+    const p = makePlayer({ materialIncome: 2, faithIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.materialIncome).toBe(4);
+    expect(r.player.faithIncome).toBe(3);
+  });
+});
+
+// ============ New cards: Neutral 529-543 ============
+
+describe('New Neutral cards (529-543)', () => {
+  it('529 (Léčitel) LÉČENÍ 8 Věž', () => {
+    const card = findCard(529);
+    const p = makePlayer({ tower: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.tower).toBe(18);
+  });
+
+  it('530 (Pouštní prorok) +2 faithIncome', () => {
+    const card = findCard(530);
+    const p = makePlayer({ faithIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.faithIncome).toBe(4);
+  });
+
+  it('531 (Válečný buben) +2 armyIncome', () => {
+    const card = findCard(531);
+    const p = makePlayer({ armyIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.armyIncome).toBe(4);
+  });
+
+  it('532 (Kronikář) draw 2', () => {
+    const card = findCard(532);
+    const r = applyCardEffect(card, makePlayer(), makePlayer());
+    expect(r.drawExtra).toBe(2);
+  });
+
+  it('533 (Příznivý vítr) playAgain + draw 1 + wall +3', () => {
+    const card = findCard(533);
+    const p = makePlayer({ wall: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.playAgain).toBe(true);
+    expect(r.drawExtra).toBe(1);
+    expect(r.player.wall).toBe(8);
+  });
+
+  it('534 (Balista) PRŮRAZ 10', () => {
+    const card = findCard(534);
+    const p = makePlayer();
+    const o = makePlayer({ wall: 15, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(15); // wall untouched
+    expect(r.opponent.tower).toBe(10); // 20 - 10
+  });
+
+  it('535 (Dezerce) steals 5 army', () => {
+    const card = findCard(535);
+    const p = makePlayer({ army: 5 });
+    const o = makePlayer({ army: 10 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.player.army).toBe(10);
+    expect(r.opponent.army).toBe(5);
+  });
+
+  it('536 (Výměna zboží) +8 materials + draw 1', () => {
+    const card = findCard(536);
+    const p = makePlayer({ materials: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.materials).toBe(13);
+    expect(r.drawExtra).toBe(1);
+  });
+
+  it('537 (Strážní věžička) +10 wall + 3 tower', () => {
+    const card = findCard(537);
+    const p = makePlayer({ wall: 5, tower: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(15);
+    expect(r.player.tower).toBe(13);
+  });
+
+  it('538 (Hořící katapult) ÚTOK 15', () => {
+    const card = findCard(538);
+    const o = makePlayer({ wall: 20 });
+    const r = applyCardEffect(card, makePlayer(), o);
+    expect(r.opponent.wall).toBe(5);
+  });
+
+  it('539 (Poutník) draw 1 + materialIncome +1 when <= 2', () => {
+    const card = findCard(539);
+    const p = makePlayer({ materialIncome: 2 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.drawExtra).toBe(1);
+    expect(r.player.materialIncome).toBe(3);
+  });
+
+  it('539 no income bonus when materialIncome > 2', () => {
+    const card = findCard(539);
+    const p = makePlayer({ materialIncome: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.materialIncome).toBe(5);
+  });
+
+  it('540 (Válečný slon) ÚTOK 12 + PRŮRAZ 8 when army > 15', () => {
+    const card = findCard(540);
+    const p = makePlayer({ army: 20 });
+    const o = makePlayer({ wall: 15, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(3); // 15 - 12
+    expect(r.opponent.tower).toBe(12); // 20 - 8
+  });
+
+  it('540 no pierce when army <= 15', () => {
+    const card = findCard(540);
+    const p = makePlayer({ army: 10 });
+    const o = makePlayer({ wall: 15, tower: 20 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.opponent.wall).toBe(3);
+    expect(r.opponent.tower).toBe(20);
+  });
+
+  it('541 (Mor dobytka) -4 materials both', () => {
+    const card = findCard(541);
+    const p = makePlayer({ materials: 10 });
+    const o = makePlayer({ materials: 10 });
+    const r = applyCardEffect(card, p, o);
+    expect(r.player.materials).toBe(6);
+    expect(r.opponent.materials).toBe(6);
+  });
+
+  it('543 (Pevnost) +20 wall + 5 tower when wall < 5', () => {
+    const card = findCard(543);
+    const p = makePlayer({ wall: 3, tower: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(23); // 3 + 20
+    expect(r.player.tower).toBe(15); // 10 + 5
+  });
+
+  it('543 no tower bonus when wall >= 5', () => {
+    const card = findCard(543);
+    const p = makePlayer({ wall: 10, tower: 10 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.wall).toBe(30);
+    expect(r.player.tower).toBe(10);
   });
 });

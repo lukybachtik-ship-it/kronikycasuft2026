@@ -1,6 +1,19 @@
+import React from 'react';
 import { Card, ResourceType } from '@/game/types';
 import { getResourceIcon, getResourceLabel } from '@/game/cards';
 import { cn } from '@/lib/utils';
+
+const KEYWORDS = ['ÚTOK', 'PRŮRAZ', 'LÉČENÍ', 'KRÁDEŽ', 'POSÍLENÍ', 'PŘÍJEM', 'ZISK', 'ZTRÁTA', 'OBĚŤ', 'SEBEPOŠKOZENÍ', 'PODMÍNKA', 'HRAJ ZNOVA', 'LÍZNI', 'ZAHOĎ', 'REAKCE', 'SPUSTÍ SE'];
+
+function formatKeywords(text: string): React.ReactNode {
+  const pattern = new RegExp(`(${KEYWORDS.join('|')})`, 'g');
+  const parts = text.split(pattern);
+  return parts.map((part, i) =>
+    KEYWORDS.includes(part)
+      ? <span key={i} className="font-bold text-foreground">{part}</span>
+      : <React.Fragment key={i}>{part}</React.Fragment>
+  );
+}
 
 interface GameCardProps {
   card: Card;
@@ -147,7 +160,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
       {!isTiny && (
         <div className={cn('flex-1 px-1.5 py-1 overflow-hidden', isCompact ? 'px-1' : 'px-2 py-1.5')}>
           <p className={cn('text-foreground/90 leading-tight', isCompact ? 'text-[7px]' : 'text-[10px]')}>
-            {hasSpecialRule ? card.specialRule : card.target !== '-' ? `Cíl: ${card.target}` : ''}
+            {hasSpecialRule ? formatKeywords(card.specialRule) : card.target !== '-' ? `Cíl: ${card.target}` : ''}
           </p>
         </div>
       )}
