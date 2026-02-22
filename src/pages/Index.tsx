@@ -11,6 +11,7 @@ import { Faction, WIN_TOWER, Card } from '@/game/types';
 import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus, drawCards } from '@/game/gameLogic';
 import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
+import { ALL_CARDS } from '@/game/cards';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
@@ -747,7 +748,7 @@ const Index = () => {
         </div>
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
-          Online karetní hra pro 2 hráče • 113 karet • 4 frakce
+          Online karetní hra pro 2 hráče • {ALL_CARDS.length} karet • 4 frakce
         </p>
 
         <div className="mt-4">
