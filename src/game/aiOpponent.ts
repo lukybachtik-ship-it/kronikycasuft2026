@@ -1,5 +1,7 @@
 import { Card, Faction, PlayerState } from './types';
 import { canPlayCard, getEffectiveCost } from './gameLogic';
+import { getLeaderById } from './leaders';
+import { useLeaderAbility, resolveAbilityInteraction } from './leaderEffects';
 
 export type AIDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -475,4 +477,153 @@ export function getAISpyDiscardChoice(opponentHand: Card[], ai: PlayerState, opp
 export function getAIOptionalPayment(ai: PlayerState, opponent: PlayerState, paymentCost: number): boolean {
   // Pay if we can afford it and it's beneficial
   return ai.materials >= paymentCost + 3; // keep some resources
+}
+
+// AI decides whether to use its leader's active ability this turn
+export function shouldAIUseLeaderAbility(ai: PlayerState, opponent: PlayerState, difficulty: AIDifficulty): boolean {
+  if (!ai.leaderId || ai.leaderAbilityUsed) return false;
+  const leader = getLeaderById(ai.leaderId);
+  if (!leader) return false;
+
+  const state = getAIState(ai, opponent);
+
+  switch (leader.id) {
+    case 1: // Caesar - play army card with -12 discount: use when has expensive army card
+      return ai.hand.some(c => c.resourceType === 'army' && c.cost >= 8);
+    case 2: // Hadrianus - set wall to materialIncome×3: use when wall is low and income is high
+      return ai.materialIncome * 3 > ai.wall + 5;
+    case 3: // Scipio - reduce opponent income: use early-mid game
+      return state === 'stable' || state === 'dominant';
+    case 4: // Hermann - sacrifice 10 faith for +15 wall +5 tower: use when faith >= 10 and need defense
+      return ai.faith >= 10 && (state === 'critical' || state === 'threatened' || ai.wall < 5);
+    case 5: // Konrád - sacrifice all faith, attack wall (max 20): use when faith is high and opponent weak
+      return ai.faith >= 12 && (opponent.tower <= 15 || state === 'dominant');
+    case 6: // Hedvika - heal tower by faithIncome×3: use when tower is low
+      return ai.tower <= 12 && ai.faithIncome >= 3;
+    case 7: // Alexander VI - spy & steal: use mid-game
+      return opponent.hand.length > 0 && (state === 'stable' || state === 'dominant');
+    case 8: // Cesare - steal 8 mat + 8 faith, opponent discards: use when opponent has resources
+      return (opponent.materials >= 5 || opponent.faith >= 5) && state !== 'critical';
+    case 9: // Kateřina - copy income from opponent discard: use when opponent has income cards in discard
+      return opponent.discard.some(c => c.effectType === 'income');
+    case 10: // Leonardo - reveal top 5, pick 1: use anytime
+      return ai.deck.length >= 5;
+    case 11: // Roger Bacon - play top card free: use when stable/dominant
+      return ai.deck.length > 0 && state !== 'critical';
+    case 12: // Hildegarda - incomes below 3 → set to 3: use early when incomes are low
+      return ai.materialIncome < 3 || ai.faithIncome < 3 || ai.armyIncome < 3;
+    default:
+      return false;
+  }
+}
+
+// AI resolves a leader ability interaction choice
+export function resolveAILeaderAbility(
+  ai: PlayerState,
+  opponent: PlayerState,
+  difficulty: AIDifficulty
+): { player: PlayerState; opponent: PlayerState; autoPlayCard?: Card } {
+  if (!ai.leaderId) return { player: ai, opponent };
+  const leader = getLeaderById(ai.leaderId);
+  if (!leader) return { player: ai, opponent };
+
+  const ls = {
+    leaderId: ai.leaderId,
+    abilityUsed: ai.leaderAbilityUsed || false,
+    passiveStacks: ai.leaderPassiveStacks || 0,
+    wallAtTurnStart: ai.leaderWallAtTurnStart || 0,
+  };
+
+  const result = useLeaderAbility({ ...ai }, { ...opponent }, ls);
+  let p = { ...result.player, leaderAbilityUsed: true, leaderPassiveStacks: result.leaderState.passiveStacks };
+  let o = { ...result.opponent };
+
+  if (!result.needsInteraction) {
+    return { player: p, opponent: o };
+  }
+
+  // Resolve interactions for AI
+  const interaction = result.needsInteraction;
+
+  switch (interaction.type) {
+    case 'choose_army_card_discount': { // Caesar
+      const armyCards = p.hand.filter(c => c.resourceType === 'army');
+      if (armyCards.length > 0) {
+        // Pick highest cost army card
+        armyCards.sort((a, b) => b.cost - a.cost);
+        const chosenIdx = p.hand.findIndex(c => c.id === armyCards[0].id);
+        const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: chosenIdx });
+        return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent, autoPlayCard: resolved.autoPlayCard };
+      }
+      break;
+    }
+    case 'choose_resource': { // Scipio
+      // Reduce opponent's highest income
+      let resource = 'materials';
+      let maxIncome = o.materialIncome;
+      if (o.faithIncome > maxIncome) { maxIncome = o.faithIncome; resource = 'faith'; }
+      if (o.armyIncome > maxIncome) { resource = 'army'; }
+      const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { resource });
+      return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
+    }
+    case 'spy_choose_discard_and_steal': { // Alexander VI
+      if (interaction.cards && interaction.cards.length >= 2) {
+        // Discard opponent's best card, steal second best
+        const scored = interaction.cards.map((c, idx) => ({
+          card: c, idx,
+          score: calculateCardScore(c, o, p, difficulty, o.lastFactionPlayed, o.comboCounter),
+        }));
+        scored.sort((a, b) => b.score - a.score);
+        const discardIdx = scored[0].idx;
+        const stealIdx = scored.length > 1 ? scored[1].idx : scored[0].idx;
+        if (discardIdx !== stealIdx) {
+          const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: discardIdx, secondCardIndex: stealIdx });
+          return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
+        }
+      }
+      break;
+    }
+    case 'choose_card_from_hand': { // Cesare - opponent discards (AI is using ability, so opponent = human player discards)
+      // AI picks the best card from opponent's hand to discard
+      if (interaction.cards && interaction.cards.length > 0) {
+        const bestIdx = getAISpyDiscardChoice(interaction.cards, p, o, difficulty);
+        const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: bestIdx });
+        return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
+      }
+      break;
+    }
+    case 'choose_card_from_discard': { // Kateřina
+      if (interaction.cards && interaction.cards.length > 0) {
+        // Pick the income card with highest effect value
+        let bestIdx = 0;
+        let bestVal = 0;
+        interaction.cards.forEach((c, idx) => {
+          if (c.effectValue > bestVal) { bestVal = c.effectValue; bestIdx = idx; }
+        });
+        const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: bestIdx });
+        return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
+      }
+      break;
+    }
+    case 'choose_card_from_revealed': { // Leonardo or Roger Bacon
+      if (interaction.cards && interaction.cards.length > 0) {
+        if (ai.leaderId === 11) {
+          // Roger Bacon - auto-play (card 0)
+          const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: 0 });
+          return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent, autoPlayCard: resolved.autoPlayCard };
+        } else {
+          // Leonardo - pick best card
+          const scored = interaction.cards.map((c, idx) => ({
+            idx, score: calculateCardScore(c, p, o, difficulty, p.lastFactionPlayed, p.comboCounter),
+          }));
+          scored.sort((a, b) => b.score - a.score);
+          const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: scored[0].idx });
+          return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
+        }
+      }
+      break;
+    }
+  }
+
+  return { player: p, opponent: o };
 }

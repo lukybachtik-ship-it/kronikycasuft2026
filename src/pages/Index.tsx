@@ -18,8 +18,8 @@ import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
 import { supabase } from '@/lib/supabase';
-import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, AIDifficulty } from '@/game/aiOpponent';
-import { Leader, getLeaderById } from '@/game/leaders';
+import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, shouldAIUseLeaderAbility, resolveAILeaderAbility, AIDifficulty } from '@/game/aiOpponent';
+import { Leader, getLeaderById, getLeadersForFaction } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 
 export interface PendingAction {
@@ -129,16 +129,12 @@ const Index = () => {
 
   const handleFactionSelect = (faction: Faction) => {
     setSelectedFaction(faction);
-    if (leadersEnabled && !singleplayerMode) {
-      // Go to leader select after faction
+    if (leadersEnabled) {
+      // Go to leader select after faction (both SP and MP)
       setShowFactionSelect(false);
       setShowLeaderSelect(true);
     } else if (singleplayerMode) {
-      if (leadersEnabled) {
-        // Even though AI is without leaders, let the player pick a leader
-        // Actually, the spec says AI without leaders for now, so no leader select in SP
-      }
-      // Start singleplayer game
+      // Start singleplayer game without leaders
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
       const aiFaction = factions.filter(f => f !== faction)[Math.floor(Math.random() * 3)];
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
@@ -153,9 +149,41 @@ const Index = () => {
 
   const handleLeaderSelect = (leader: Leader) => {
     setSelectedLeader(leader);
-    // For multiplayer with leaders: select faction + store leader
-    // We need to send faction to MP and store leader locally
-    if (selectedFaction) {
+    if (!selectedFaction) return;
+
+    if (singleplayerMode) {
+      // Start singleplayer game with leaders
+      const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
+      const availableFactions = factions.filter(f => f !== selectedFaction);
+      const aiFaction = availableFactions[Math.floor(Math.random() * availableFactions.length)];
+      const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
+      const state = createGameState('AI', playerName, selectedFaction, aiName, aiFaction);
+      // Pick random AI leader from its faction
+      const aiLeaders = getLeadersForFaction(aiFaction);
+      const aiLeader = aiLeaders[Math.floor(Math.random() * aiLeaders.length)];
+      const withLeaders: GameState = {
+        ...state,
+        phase: 'action' as const,
+        leadersEnabled: true,
+        player1: {
+          ...state.player1,
+          leaderId: leader.id,
+          leaderAbilityUsed: false,
+          leaderPassiveStacks: 0,
+          leaderWallAtTurnStart: state.player1.wall,
+        },
+        player2: {
+          ...state.player2,
+          leaderId: aiLeader.id,
+          leaderAbilityUsed: false,
+          leaderPassiveStacks: 0,
+          leaderWallAtTurnStart: state.player2.wall,
+        },
+      };
+      setLocalGameState(withLeaders);
+      setShowLeaderSelect(false);
+    } else {
+      // Multiplayer: select faction + store leader
       mp.selectFaction(selectedFaction);
       setShowLeaderSelect(false);
     }
@@ -731,8 +759,34 @@ const Index = () => {
         return;
       }
 
-      const ai = gs.player2;
-      const human = gs.player1;
+      let ai = { ...gs.player2 };
+      let human = { ...gs.player1 };
+      let currentGs = gs;
+
+      // AI considers using leader ability before playing a card
+      if (gs.leadersEnabled && shouldAIUseLeaderAbility(ai, human, aiDifficulty || 'medium')) {
+        const abilityResult = resolveAILeaderAbility(ai, human, aiDifficulty || 'medium');
+        ai = abilityResult.player;
+        human = abilityResult.opponent;
+        currentGs = { ...gs, player2: ai, player1: human };
+
+        // If auto-play card (Caesar/Roger Bacon), play it via processCardPlay
+        if (abilityResult.autoPlayCard) {
+          const autoIdx = ai.hand.findIndex(c => c.id === abilityResult.autoPlayCard!.id);
+          if (autoIdx >= 0) {
+            const autoResult = applyCardEffect(abilityResult.autoPlayCard, ai, human, false, {});
+            const autoState: GameState = {
+              ...currentGs,
+              player2: { ...autoResult.player, leaderAbilityUsed: true },
+              player1: autoResult.opponent,
+              lastPlayedCard: abilityResult.autoPlayCard,
+            };
+            aiTurnRef.current = false;
+            updateActiveGameState(checkWinCondition(autoState));
+            return;
+          }
+        }
+      }
 
       const decision = getAIDecision(ai, human, aiDifficulty || 'medium', aiLastCardsRef.current);
 
@@ -750,8 +804,8 @@ const Index = () => {
               // Can't play, discard instead
               let p2 = discardCard({ ...ai }, decision.cardIndex);
               p2 = drawToHandSize(p2);
-              const nextPlayer = applyIncome({ ...gs.player1 });
-              const newState: GameState = { ...gs, player2: p2, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+              const nextPlayer = applyIncome({ ...currentGs.player1 });
+              const newState: GameState = { ...currentGs, player2: p2, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 };
               aiTurnRef.current = false;
               updateActiveGameState(newState);
               return;
@@ -760,21 +814,21 @@ const Index = () => {
             const [removed] = player.hand.splice(decision.cardIndex, 1);
             player.reactions.push(removed);
             player = drawToHandSize(player);
-            const nextPlayer = applyIncome({ ...gs.player1 });
-            const newState: GameState = { ...gs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+            const nextPlayer = applyIncome({ ...currentGs.player1 });
+            const newState: GameState = { ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 };
             aiTurnRef.current = false;
             updateActiveGameState(newState);
             return;
           }
 
-          processCardPlay(gs, 'player2', 'player1', decision.cardIndex, true);
+          processCardPlay(currentGs, 'player2', 'player1', decision.cardIndex, true);
         }
       } else {
         // Discard
         let player = discardCard({ ...ai }, decision.cardIndex);
         player = drawToHandSize(player);
-        const nextPlayer = applyIncome({ ...gs.player1 });
-        const newState: GameState = { ...gs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+        const nextPlayer = applyIncome({ ...currentGs.player1 });
+        const newState: GameState = { ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 };
         updateActiveGameState(newState);
       }
 
@@ -1023,7 +1077,7 @@ const Index = () => {
     );
   }
 
-  // === LEADER SELECT (multiplayer with leaders enabled) ===
+  // === LEADER SELECT (singleplayer or multiplayer with leaders enabled) ===
   if (showLeaderSelect && selectedFaction) {
     return (
       <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
@@ -1035,9 +1089,15 @@ const Index = () => {
           <h2 className="font-medieval text-3xl text-primary text-glow mb-2">
             Vyber si vůdce
           </h2>
-          <p className="text-muted-foreground">
-            Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
-          </p>
+          {singleplayerMode ? (
+            <p className="text-muted-foreground">
+              Obtížnost: {aiDifficulty === 'easy' ? '🟢 Lehká' : aiDifficulty === 'medium' ? '🟡 Střední' : '🔴 Těžká'}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
+            </p>
+          )}
         </motion.div>
         <LeaderSelect faction={selectedFaction} onSelect={handleLeaderSelect} selectedLeaderId={selectedLeader?.id} />
       </div>
