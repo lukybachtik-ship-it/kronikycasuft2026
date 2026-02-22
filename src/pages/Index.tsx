@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import { FactionWins } from '@/components/game/FactionWins';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
-import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus, drawCards } from '@/game/gameLogic';
+import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, checkWinCondition, dealDamage, checkCombo, applyComboBonus, drawCards, createGameState } from '@/game/gameLogic';
 import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
 import { ALL_CARDS } from '@/game/cards';
@@ -16,23 +16,24 @@ import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
 import { supabase } from '@/lib/supabase';
+import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, AIDifficulty } from '@/game/aiOpponent';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard';
-  cards: Card[]; // cards to choose from
-  count: number; // how many to discard
+  cards: Card[];
+  count: number;
   description: string;
-  // state snapshot to resume after choice
   playerKey: 'player1' | 'player2';
   opponentKey: 'player1' | 'player2';
   gameStateSnapshot: GameState;
   playAgain: boolean;
-  // for optional payment
   paymentCost?: number;
   paymentResource?: string;
   extraDamage?: number;
   cardId?: number;
 }
+
+const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
 
 const Index = () => {
   const [playerName, setPlayerName] = useState('');
@@ -42,6 +43,15 @@ const Index = () => {
   const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+
+  // Singleplayer state
+  const [singleplayerMode, setSingleplayerMode] = useState(false);
+  const [aiDifficulty, setAiDifficulty] = useState<AIDifficulty | null>(null);
+  const [localGameState, setLocalGameState] = useState<GameState | null>(null);
+  const [showDifficultySelect, setShowDifficultySelect] = useState(false);
+  const [showFactionSelect, setShowFactionSelect] = useState(false);
+  const aiTurnRef = useRef(false);
+  const aiLastCardsRef = useRef<number[]>([]);
 
   const mp = useMultiplayer();
 
@@ -55,6 +65,22 @@ const Index = () => {
     setTimeout(() => setTriggeredReaction(null), 1500);
   }, []);
 
+  // Get active game state (local for singleplayer, mp for multiplayer)
+  const activeGameState = singleplayerMode ? localGameState : mp.gameState;
+  const activePlayerNumber: 1 | 2 = singleplayerMode ? 1 : mp.playerNumber;
+  const activeStatus = singleplayerMode
+    ? (localGameState ? (localGameState.winner ? 'finished' : 'playing') : 'idle')
+    : mp.status;
+
+  const updateActiveGameState = useCallback((state: GameState) => {
+    if (singleplayerMode) {
+      setLocalGameState(state);
+    } else {
+      mp.updateGameState(state);
+    }
+  }, [singleplayerMode, mp]);
+
+  // === Multiplayer handlers ===
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
     mp.createRoom(playerName);
@@ -67,7 +93,30 @@ const Index = () => {
 
   const handleFactionSelect = (faction: Faction) => {
     setSelectedFaction(faction);
-    mp.selectFaction(faction);
+    if (singleplayerMode) {
+      // Start singleplayer game
+      const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
+      const aiFaction = factions.filter(f => f !== faction)[Math.floor(Math.random() * 3)];
+      const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
+      const state = createGameState('AI', playerName, faction, aiName, aiFaction);
+      const withPhase = { ...state, phase: 'action' as const };
+      setLocalGameState(withPhase);
+      setShowFactionSelect(false);
+    } else {
+      mp.selectFaction(faction);
+    }
+  };
+
+  // === Singleplayer handlers ===
+  const handleStartSingleplayer = () => {
+    setSingleplayerMode(true);
+    setShowDifficultySelect(true);
+  };
+
+  const handleSelectDifficulty = (diff: AIDifficulty) => {
+    setAiDifficulty(diff);
+    setShowDifficultySelect(false);
+    setShowFactionSelect(true);
   };
 
   // Check BEFORE-effect reactions
@@ -88,12 +137,9 @@ const Index = () => {
 
       switch (reaction.id) {
         case 601:
-          // Zvedací most: when opponent attacks tower, redirect attack to wall instead
           shouldTrigger = playedCard.effectType === 'attack' && (playedCard.target === 'Věž' || playedCard.specialRule.toLowerCase().includes('ignoruje zeď'));
           if (shouldTrigger) {
-            // Add wall to absorb the redirected attack + bonus
             o.wall += 10;
-            // Mark the card to NOT ignore wall (redirect to wall)
             (playedCard as any)._redirectToWall = true;
           }
           break;
@@ -179,11 +225,12 @@ const Index = () => {
   }
 
   const handleSetTrap = (cardIndex: number) => {
-    if (!mp.gameState || mp.gameState.winner) return;
-    if (mp.gameState.currentTurn !== mp.playerNumber) return;
+    const gs = activeGameState;
+    if (!gs || gs.winner) return;
+    if (gs.currentTurn !== activePlayerNumber) return;
     
-    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
-    let player = { ...mp.gameState[currentPlayer], hand: [...mp.gameState[currentPlayer].hand], reactions: [...mp.gameState[currentPlayer].reactions] };
+    const currentPlayer = activePlayerNumber === 1 ? 'player1' : 'player2';
+    let player = { ...gs[currentPlayer], hand: [...gs[currentPlayer].hand], reactions: [...gs[currentPlayer].reactions] };
     const card = player.hand[cardIndex];
     if (!card.isReaction) return;
     if (!canPlayCard(player, card)) return;
@@ -193,13 +240,13 @@ const Index = () => {
     player.reactions.push(removed);
     player = drawToHandSize(player);
 
-    const nextTurn = mp.playerNumber === 1 ? 2 : 1;
+    const nextTurn = activePlayerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-    let newState: GameState = { ...mp.gameState, [currentPlayer]: player, lastPlayedCard: null };
+    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
-    mp.updateGameState(newState);
+    updateActiveGameState(newState);
   };
 
   // Finalize the turn after all effects and choices are resolved
@@ -214,7 +261,6 @@ const Index = () => {
     skipTurnsToAdd: number,
     setFlags: { cannotAttackTower: boolean; halfDamage: boolean; towerImmuneFaith: boolean; skipOpponent: number; towerMinimum1?: boolean; clearNegativeEffects?: boolean }
   ) {
-    // Build new skip turns
     const newSkipTurns = { ...(gameState.skipTurns || { player1: 0, player2: 0 }) };
     if (skipTurnsToAdd > 0) {
       (newSkipTurns as any)[playerKey] = ((newSkipTurns as any)[playerKey] || 0) + skipTurnsToAdd;
@@ -227,7 +273,6 @@ const Index = () => {
     const newHalfDamage = { ...(gameState.halfDamageNextTurn || { player1: false, player2: false }) };
     const newTowerImmuneFaith = { ...(gameState.towerImmuneFaith || { player1: false, player2: false }) };
 
-    // Bylinkářka (314): clear all negative effects on the player
     if (setFlags.clearNegativeEffects) {
       (newCannotAttackTower as any)[playerKey] = false;
       (newHalfDamage as any)[playerKey] = false;
@@ -242,10 +287,8 @@ const Index = () => {
     if (setFlags.halfDamage) (newHalfDamage as any)[opponentKey] = true;
     if (setFlags.towerImmuneFaith) (newTowerImmuneFaith as any)[playerKey] = true;
 
-    // Švýcarská garda (202): tower can't go below 1
     if (setFlags.towerMinimum1 && player.tower < 1) player.tower = 1;
 
-    // Append to play log
     const newLog = [
       ...(gameState.playLog || []),
       { turn: gameState.turnNumber, playerName: player.name, cardName: card.name, cardId: card.id },
@@ -273,15 +316,11 @@ const Index = () => {
       const pNum = playerKey === 'player1' ? 1 : 2;
       const nextTurn = pNum === 1 ? 2 : 1;
       const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-      // Check if next player has skip turns
       const nextPlayerSkips = (newSkipTurns as any)[nextPlayerKey] || 0;
       if (nextPlayerSkips > 0) {
-        // Skip that player's turn: decrement their counter and give turn back to current
         (newSkipTurns as any)[nextPlayerKey] = nextPlayerSkips - 1;
         newState = { ...newState, skipTurns: { ...newSkipTurns } };
-        // Next player still gets income even when skipped
         const skippedPlayer = applyIncome({ ...newState[nextPlayerKey] });
-        // Then give turn back to current player with income
         const pNum2 = pNum;
         const currentPlayerWithIncome = applyIncome({ ...newState[playerKey] });
         newState = {
@@ -302,32 +341,36 @@ const Index = () => {
     if (newState.winner) {
       const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
       const faction = winnerPlayer.faction;
-      (async () => {
-        const { data, error: selectErr } = await supabase
-          .from('faction_wins')
-          .select('wins')
-          .eq('faction', faction)
-          .single();
-        if (!selectErr && data) {
-          await supabase
+      if (!singleplayerMode) {
+        (async () => {
+          const { data, error: selectErr } = await supabase
             .from('faction_wins')
-            .update({ wins: (data as any).wins + 1 })
-            .eq('faction', faction);
-        }
-      })();
+            .select('wins')
+            .eq('faction', faction)
+            .single();
+          if (!selectErr && data) {
+            await supabase
+              .from('faction_wins')
+              .update({ wins: (data as any).wins + 1 })
+              .eq('faction', faction);
+          }
+        })();
+      }
     }
 
-    mp.updateGameState(newState);
+    updateActiveGameState(newState);
   }
 
-  const handlePlayCard = (cardIndex: number) => {
-    if (!mp.gameState || mp.gameState.winner) return;
-    if (mp.gameState.currentTurn !== mp.playerNumber) return;
-
-    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
-    const opponentKey = mp.playerNumber === 1 ? 'player2' : 'player1';
-    let player = { ...mp.gameState[currentPlayer] };
-    let opponent = { ...mp.gameState[opponentKey] };
+  // Process a card play for a given player (used by both human and AI)
+  function processCardPlay(
+    gs: GameState,
+    playerKey: 'player1' | 'player2',
+    opponentKey: 'player1' | 'player2',
+    cardIndex: number,
+    isAI: boolean = false
+  ): boolean {
+    let player = { ...gs[playerKey] };
+    let opponent = { ...gs[opponentKey] };
     const card = player.hand[cardIndex];
 
     player = payCardCost(player, card);
@@ -336,11 +379,11 @@ const Index = () => {
     player.discard = [...player.discard, card];
 
     let animType: EffectType = null;
-    let animTarget: 'player' | 'opponent' = 'opponent';
-    if (card.effectType === 'attack') { animType = 'attack'; animTarget = 'opponent'; }
-    else if (card.effectType === 'defense') { animType = 'defense'; animTarget = 'player'; }
-    else if (card.specialRule.toLowerCase().includes('ukrad')) { animType = 'steal'; animTarget = 'opponent'; }
-    else if (card.effectType === 'income') { animType = 'income'; animTarget = 'player'; }
+    let animTarget: 'player' | 'opponent' = isAI ? 'player' : 'opponent';
+    if (card.effectType === 'attack') { animType = 'attack'; animTarget = isAI ? 'player' : 'opponent'; }
+    else if (card.effectType === 'defense') { animType = 'defense'; animTarget = isAI ? 'opponent' : 'player'; }
+    else if (card.specialRule.toLowerCase().includes('ukrad')) { animType = 'steal'; animTarget = isAI ? 'player' : 'opponent'; }
+    else if (card.effectType === 'income') { animType = 'income'; animTarget = isAI ? 'opponent' : 'player'; }
     if (animType) showEffect(animType, animTarget);
 
     playCardSound();
@@ -357,12 +400,11 @@ const Index = () => {
     if (preReaction.triggered) showReaction(preReaction.triggered);
 
     const activeFlags = {
-      halfDamage: !!(mp.gameState.halfDamageNextTurn as any)?.[currentPlayer],
-      cannotAttackTower: !!(mp.gameState.cannotAttackTower as any)?.[currentPlayer],
-      towerImmuneFaith: !!(mp.gameState.towerImmuneFaith as any)?.[opponentKey],
+      halfDamage: !!(gs.halfDamageNextTurn as any)?.[playerKey],
+      cannotAttackTower: !!(gs.cannotAttackTower as any)?.[playerKey],
+      towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.[opponentKey],
     };
 
-    // Apply card effect
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
     player = result.player;
     opponent = result.opponent;
@@ -370,30 +412,19 @@ const Index = () => {
     const drawExtra = result.drawExtra;
     const skipTurnsToAdd = result.skipTurnsToAdd;
 
-    // Check post-reactions
     const postReaction = checkPostReactions(card, player, opponent);
     player = postReaction.player;
     opponent = postReaction.opponent;
     if (postReaction.triggered) showReaction(postReaction.triggered);
-    // Časová kapsa (610): grant play again to the opponent whose tower was saved
-    if (postReaction.grantPlayAgain) {
-      // The opponent gets play again - but since it's opponent's reaction, it means current player does NOT switch
-      // Actually: 610 triggers for the defender (opponent). The defender gets an extra turn.
-      // Since we're the attacker, opponent should get playAgain on THEIR next turn.
-      // Simplified: skip the turn switch so opponent plays next (which is normal), but they also get one more after.
-      // For now: don't change playAgain for attacker - this is a reaction card effect
-    }
 
-    // Draw opponent to hand if needed (Zatmění slunce)
     if (result.opponentDrawToHand) {
       opponent = drawToHandSize(opponent);
     }
 
-    // Combo check
     const combo = checkCombo(player, card);
     player = combo.player;
     if (combo.comboActivated && player.lastFactionPlayed) {
-      showEffect('combo', 'player');
+      showEffect('combo', isAI ? 'opponent' : 'player');
       playComboSound();
       const comboResult = applyComboBonus(player, opponent, player.lastFactionPlayed);
       player = comboResult.player;
@@ -404,106 +435,93 @@ const Index = () => {
       }
     }
 
-    // FIXED ORDER: First draw to hand size (fill to 6), THEN draw extra (can exceed 6)
     player = drawToHandSize(player);
     if (drawExtra > 0) {
       player = drawCards(player, drawExtra);
     }
 
-    // Check if card needs a discard choice
-    // 207: Lízni 3 karty, jednu zahoď
-    // 315: Lízni 2 karty, jednu zahoď
-    // 520: Zahoď kartu z ruky. Získáš 4 Armády. (already got army, now must discard)
-    // 525: Podívej se soupeři na karty. Jednu mu zahoď.
-    if (card.id === 207 || card.id === 315) {
-      // Player already drew extra cards, now must discard one from hand
-      const snapshot: GameState = {
-        ...mp.gameState,
-        [currentPlayer]: player,
-        [opponentKey]: opponent,
-        lastPlayedCard: card,
-      };
+    // Handle cards that need discard choices
+    if (!isAI && (card.id === 207 || card.id === 315)) {
+      const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
       setPendingAction({
-        type: 'discard_from_hand',
-        cards: player.hand,
-        count: 1,
+        type: 'discard_from_hand', cards: player.hand, count: 1,
         description: card.id === 207 ? 'Vatikánské archivy: Zahoď jednu kartu z ruky' : 'Studium svitků: Zahoď jednu kartu z ruky',
-        playerKey: currentPlayer,
-        opponentKey,
-        gameStateSnapshot: snapshot,
-        playAgain,
+        playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
       });
-      return;
+      return true;
     }
 
-    if (card.id === 520) {
-      // Must discard a card from hand
-      const snapshot: GameState = {
-        ...mp.gameState,
-        [currentPlayer]: player,
-        [opponentKey]: opponent,
-        lastPlayedCard: card,
-      };
+    if (!isAI && card.id === 520) {
+      const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
       setPendingAction({
-        type: 'discard_from_hand',
-        cards: player.hand,
-        count: 1,
-        description: 'Desentér: Zahoď jednu kartu z ruky',
-        playerKey: currentPlayer,
-        opponentKey,
-        gameStateSnapshot: snapshot,
-        playAgain,
+        type: 'discard_from_hand', cards: player.hand, count: 1,
+        description: 'Dezertér: Zahoď jednu kartu z ruky',
+        playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
       });
-      return;
+      return true;
     }
 
-    if (card.id === 525) {
-      // Spy: see opponent cards, discard one
-      const snapshot: GameState = {
-        ...mp.gameState,
-        [currentPlayer]: player,
-        [opponentKey]: opponent,
-        lastPlayedCard: card,
-      };
+    if (!isAI && card.id === 525) {
+      const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
       setPendingAction({
-        type: 'spy_discard',
-        cards: opponent.hand,
-        count: 1,
+        type: 'spy_discard', cards: opponent.hand, count: 1,
         description: 'Zvěd: Vyber jednu soupeřovu kartu k zahození',
-        playerKey: currentPlayer,
-        opponentKey,
-        gameStateSnapshot: snapshot,
-        playAgain,
+        playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
       });
-      return;
+      return true;
     }
 
-    if (card.id === 508) {
-      // Optional payment: pay 2 materials for +4 damage
-      const snapshot: GameState = {
-        ...mp.gameState,
-        [currentPlayer]: player,
-        [opponentKey]: opponent,
-        lastPlayedCard: card,
-      };
+    if (!isAI && card.id === 508) {
+      const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
       setPendingAction({
-        type: 'optional_payment',
-        cards: [],
-        count: 0,
+        type: 'optional_payment', cards: [], count: 0,
         description: 'Žoldnéři: Zaplať 2 Suroviny navíc pro +4 poškození?',
-        playerKey: currentPlayer,
-        opponentKey,
-        gameStateSnapshot: snapshot,
-        playAgain,
-        paymentCost: 2,
-        paymentResource: 'materials',
-        extraDamage: 4,
-        cardId: 508,
+        playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
+        paymentCost: 2, paymentResource: 'materials', extraDamage: 4, cardId: 508,
       });
-      return;
+      return true;
     }
 
-    finalizeTurn(mp.gameState, currentPlayer, opponentKey, player, opponent, card, playAgain, skipTurnsToAdd, result.setFlags);
+    // AI handles special cards immediately
+    if (isAI) {
+      if (card.id === 207 || card.id === 315) {
+        const discardIdx = getAIDiscardChoice(player.hand, player, opponent, aiDifficulty || 'medium');
+        const [removed] = player.hand.splice(discardIdx, 1);
+        if (removed) player.discard = [...player.discard, removed];
+      }
+      if (card.id === 520) {
+        const discardIdx = getAIDiscardChoice(player.hand, player, opponent, aiDifficulty || 'medium');
+        const [removed] = player.hand.splice(discardIdx, 1);
+        if (removed) player.discard = [...player.discard, removed];
+      }
+      if (card.id === 525) {
+        const discardIdx = getAISpyDiscardChoice(opponent.hand, player, opponent, aiDifficulty || 'medium');
+        const [removed] = opponent.hand.splice(discardIdx, 1);
+        if (removed) opponent.discard = [...opponent.discard, removed];
+      }
+      if (card.id === 508) {
+        if (getAIOptionalPayment(player, opponent, 2)) {
+          player.materials -= 2;
+          opponent = dealDamage(opponent, 4, false);
+        }
+      }
+    }
+
+    finalizeTurn(gs, playerKey, opponentKey, player, opponent, card, playAgain, skipTurnsToAdd, result.setFlags);
+    return false;
+  }
+
+  const handlePlayCard = (cardIndex: number) => {
+    const gs = activeGameState;
+    if (!gs || gs.winner) return;
+    if (gs.currentTurn !== activePlayerNumber) return;
+
+    const currentPlayer = activePlayerNumber === 1 ? 'player1' : 'player2';
+    const opponentKey = activePlayerNumber === 1 ? 'player2' : 'player1';
+    const card = gs[currentPlayer].hand[cardIndex];
+    if (!card) return;
+
+    processCardPlay(gs, currentPlayer, opponentKey, cardIndex, false);
   };
 
   // Handle pending action resolution
@@ -515,14 +533,12 @@ const Index = () => {
     const card = gameStateSnapshot.lastPlayedCard!;
 
     if (pendingAction.type === 'spy_discard') {
-      // Discard from opponent's hand
       const sortedIndices = [...selectedIndices].sort((a, b) => b - a);
       for (const idx of sortedIndices) {
         const [removed] = opponent.hand.splice(idx, 1);
         if (removed) opponent.discard.push(removed);
       }
     } else {
-      // Discard from player's hand
       const sortedIndices = [...selectedIndices].sort((a, b) => b - a);
       for (const idx of sortedIndices) {
         const [removed] = player.hand.splice(idx, 1);
@@ -553,31 +569,114 @@ const Index = () => {
   };
 
   const handleDiscardCard = (cardIndex: number) => {
-    if (!mp.gameState || mp.gameState.winner) return;
-    if (mp.gameState.currentTurn !== mp.playerNumber) return;
+    const gs = activeGameState;
+    if (!gs || gs.winner) return;
+    if (gs.currentTurn !== activePlayerNumber) return;
 
-    const currentPlayer = mp.playerNumber === 1 ? 'player1' : 'player2';
-    let player = discardCard({ ...mp.gameState[currentPlayer] }, cardIndex);
+    const currentPlayer = activePlayerNumber === 1 ? 'player1' : 'player2';
+    let player = discardCard({ ...gs[currentPlayer] }, cardIndex);
     player = drawToHandSize(player);
 
-    const nextTurn = mp.playerNumber === 1 ? 2 : 1;
+    const nextTurn = activePlayerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-    let newState: GameState = { ...mp.gameState, [currentPlayer]: player, lastPlayedCard: null };
+    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
-    mp.updateGameState(newState);
+    updateActiveGameState(newState);
   };
 
+  // === AI Turn Logic ===
+  useEffect(() => {
+    if (!singleplayerMode || !localGameState || localGameState.winner) return;
+    if (localGameState.currentTurn !== 2) return; // AI is player 2
+    if (aiTurnRef.current) return;
+
+    aiTurnRef.current = true;
+    const delay = 800 + Math.random() * 600; // 0.8-1.4s delay for realism
+
+    const timer = setTimeout(() => {
+      const gs = localGameState;
+      if (!gs || gs.winner || gs.currentTurn !== 2) {
+        aiTurnRef.current = false;
+        return;
+      }
+
+      const ai = gs.player2;
+      const human = gs.player1;
+
+      const decision = getAIDecision(ai, human, aiDifficulty || 'medium', aiLastCardsRef.current);
+
+      if (decision.action === 'play') {
+        const card = ai.hand[decision.cardIndex];
+        if (card) {
+          // Track AI's played cards for hard difficulty
+          aiLastCardsRef.current = [...aiLastCardsRef.current.slice(-2), card.id];
+
+          // Check if it's a reaction card - set as trap instead
+          if (card.isReaction) {
+            // Set trap
+            let player = { ...ai, hand: [...ai.hand], reactions: [...ai.reactions] };
+            if (!canPlayCard(player, card)) {
+              // Can't play, discard instead
+              let p2 = discardCard({ ...ai }, decision.cardIndex);
+              p2 = drawToHandSize(p2);
+              const nextPlayer = applyIncome({ ...gs.player1 });
+              const newState: GameState = { ...gs, player2: p2, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+              aiTurnRef.current = false;
+              updateActiveGameState(newState);
+              return;
+            }
+            player = payCardCost(player, card);
+            const [removed] = player.hand.splice(decision.cardIndex, 1);
+            player.reactions.push(removed);
+            player = drawToHandSize(player);
+            const nextPlayer = applyIncome({ ...gs.player1 });
+            const newState: GameState = { ...gs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+            aiTurnRef.current = false;
+            updateActiveGameState(newState);
+            return;
+          }
+
+          processCardPlay(gs, 'player2', 'player1', decision.cardIndex, true);
+        }
+      } else {
+        // Discard
+        let player = discardCard({ ...ai }, decision.cardIndex);
+        player = drawToHandSize(player);
+        const nextPlayer = applyIncome({ ...gs.player1 });
+        const newState: GameState = { ...gs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: gs.turnNumber + 1 };
+        updateActiveGameState(newState);
+      }
+
+      aiTurnRef.current = false;
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+      aiTurnRef.current = false;
+    };
+  }, [localGameState?.currentTurn, localGameState?.turnNumber, singleplayerMode]);
+
   const handlePlayAgain = () => {
-    window.location.reload();
+    if (singleplayerMode) {
+      setLocalGameState(null);
+      setSingleplayerMode(false);
+      setAiDifficulty(null);
+      setShowDifficultySelect(false);
+      setShowFactionSelect(false);
+      setSelectedFaction(null);
+      aiLastCardsRef.current = [];
+    } else {
+      window.location.reload();
+    }
   };
 
   // === RESULT SCREEN ===
-  if ((mp.status === 'playing' || mp.status === 'finished') && mp.gameState?.winner) {
-    const winner = mp.gameState.winner === 1 ? mp.gameState.player1 : mp.gameState.player2;
-    const isWinner = mp.gameState.winner === mp.playerNumber;
-    const winCard = mp.gameState.lastPlayedCard;
+  if ((activeStatus === 'playing' || activeStatus === 'finished') && activeGameState?.winner) {
+    const winner = activeGameState.winner === 1 ? activeGameState.player1 : activeGameState.player2;
+    const isWinner = activeGameState.winner === activePlayerNumber;
+    const winCard = activeGameState.lastPlayedCard;
     return (
       <div className="min-h-screen stone-texture flex items-center justify-center p-4">
         <motion.div
@@ -589,20 +688,25 @@ const Index = () => {
             {isWinner ? '🏆 Vítězství!' : '💀 Porážka!'}
           </h1>
           <p className="font-heading text-base sm:text-lg text-foreground mb-1">
-            {mp.gameState.winCondition === 'destruction' ? '⚔️ Zničení věže' :
-             mp.gameState.winCondition === 'construction' ? '🏰 Stavba dokončena' :
-             mp.gameState.winCondition === 'dominance' ? '👑 Dominance' : '🏆 Vítězství'}
+            {activeGameState.winCondition === 'destruction' ? '⚔️ Zničení věže' :
+             activeGameState.winCondition === 'construction' ? '🏰 Stavba dokončena' :
+             activeGameState.winCondition === 'dominance' ? '👑 Dominance' : '🏆 Vítězství'}
           </p>
           <p className="font-heading text-lg sm:text-xl text-foreground mb-2">
             Vítěz: {winner.name}
           </p>
           <p className="text-muted-foreground mb-4">
-            {mp.gameState.winCondition === 'destruction'
+            {activeGameState.winCondition === 'destruction'
               ? 'Soupeřova věž byla zničena!'
-              : mp.gameState.winCondition === 'construction'
+              : activeGameState.winCondition === 'construction'
               ? 'Věž dosáhla výšky 50!'
               : 'Celkové zdroje dosáhly 150!'}
           </p>
+          {singleplayerMode && aiDifficulty && (
+            <p className="text-xs text-muted-foreground mb-2">
+              Obtížnost: {aiDifficulty === 'easy' ? '🟢 Lehká' : aiDifficulty === 'medium' ? '🟡 Střední' : '🔴 Těžká'}
+            </p>
+          )}
           {winCard && (
             <div className="mb-4 flex justify-center">
               <div className="text-center">
@@ -620,11 +724,11 @@ const Index = () => {
   }
 
   // === GAME SCREEN ===
-  if (mp.status === 'playing' && mp.gameState) {
+  if (activeStatus === 'playing' && activeGameState) {
     return (
       <GameBoard
-        gameState={mp.gameState}
-        playerNumber={mp.playerNumber}
+        gameState={activeGameState}
+        playerNumber={activePlayerNumber}
         onPlayCard={handlePlayCard}
         onDiscardCard={handleDiscardCard}
         onSetTrap={handleSetTrap}
@@ -637,8 +741,8 @@ const Index = () => {
     );
   }
 
-  // === FACTION SELECT ===
-  if (mp.status === 'faction_select') {
+  // === FACTION SELECT (singleplayer or multiplayer) ===
+  if (showFactionSelect || mp.status === 'faction_select') {
     return (
       <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
         <motion.div
@@ -649,17 +753,72 @@ const Index = () => {
           <h2 className="font-medieval text-3xl text-primary text-glow mb-2">
             Vyber si frakci
           </h2>
-          <p className="text-muted-foreground">
-            Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
-            {mp.opponentName && <> • Soupeř: <span className="font-heading text-foreground">{mp.opponentName}</span></>}
-          </p>
-          {mp.opponentFaction && (
+          {singleplayerMode ? (
+            <p className="text-muted-foreground">
+              Obtížnost: {aiDifficulty === 'easy' ? '🟢 Lehká' : aiDifficulty === 'medium' ? '🟡 Střední' : '🔴 Těžká'}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
+              {mp.opponentName && <> • Soupeř: <span className="font-heading text-foreground">{mp.opponentName}</span></>}
+            </p>
+          )}
+          {!singleplayerMode && mp.opponentFaction && (
             <p className="text-sm text-muted-foreground mt-1">
               Soupeř vybral frakci ✓
             </p>
           )}
         </motion.div>
         <FactionSelect onSelect={handleFactionSelect} selectedFaction={selectedFaction} />
+      </div>
+    );
+  }
+
+  // === DIFFICULTY SELECT (singleplayer) ===
+  if (showDifficultySelect) {
+    return (
+      <div className="min-h-screen stone-texture flex items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="card-gothic rounded p-8 max-w-md w-full text-center"
+        >
+          <h2 className="font-medieval text-3xl text-primary text-glow mb-6">
+            Obtížnost AI
+          </h2>
+          <div className="space-y-3">
+            <Button
+              onClick={() => handleSelectDifficulty('easy')}
+              variant="secondary"
+              className="w-full font-heading text-lg py-6"
+            >
+              🟢 Lehká
+              <span className="block text-xs text-muted-foreground font-body mt-1">Náhodné rozhodování, žádné combo</span>
+            </Button>
+            <Button
+              onClick={() => handleSelectDifficulty('medium')}
+              className="w-full font-heading text-lg py-6"
+            >
+              🟡 Střední
+              <span className="block text-xs text-muted-foreground font-body mt-1">Combo systém, obranné reakce</span>
+            </Button>
+            <Button
+              onClick={() => handleSelectDifficulty('hard')}
+              variant="destructive"
+              className="w-full font-heading text-lg py-6"
+            >
+              🔴 Těžká
+              <span className="block text-xs text-muted-foreground font-body mt-1">Přesné výpočty, adaptace na soupeře</span>
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            onClick={() => { setShowDifficultySelect(false); setSingleplayerMode(false); }}
+            className="mt-4 font-heading text-sm text-muted-foreground"
+          >
+            ← Zpět
+          </Button>
+        </motion.div>
       </div>
     );
   }
@@ -720,6 +879,16 @@ const Index = () => {
         )}
 
         <div className="space-y-3">
+          {/* Singleplayer button */}
+          <Button
+            onClick={handleStartSingleplayer}
+            disabled={!playerName.trim()}
+            variant="secondary"
+            className="w-full font-heading text-lg py-6"
+          >
+            🤖 Hrát proti AI
+          </Button>
+
           <Button
             onClick={handleCreateRoom}
             disabled={!playerName.trim() || mp.status === 'creating'}
