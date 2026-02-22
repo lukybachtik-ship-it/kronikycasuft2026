@@ -117,12 +117,13 @@ describe('Attack card effects', () => {
   });
 
   it('309 (Archimédovo zrcadlo) doubles when opponent wall > 20', () => {
-    const card = findCard(309); // 7 dmg base
+    const card = findCard(309); // 5 dmg base + 2 pierce
     const p = makePlayer();
     const o = makePlayer({ wall: 25, tower: 20 });
     const r = applyCardEffect(card, p, o);
-    // dmg = 14 (doubled), goes through wall
-    expect(r.opponent.wall).toBe(11); // 25 - 14
+    // dmg = 10 (doubled), pierce = 2 (not doubled)
+    expect(r.opponent.wall).toBe(15); // 25 - 10
+    expect(r.opponent.tower).toBe(18); // 20 - 2
   });
 
   it('204 (Sforzova zrada) steals 3 materials', () => {
@@ -134,42 +135,46 @@ describe('Attack card effects', () => {
     expect(r.opponent.materials).toBe(7); // 10 - 3
   });
 
-  it('209 (Exkomunikace) reduces all opponent income by 1', () => {
+  it('209 (Exkomunikace) steals 4 materials and 4 faith', () => {
     const card = findCard(209);
-    const p = makePlayer();
-    const o = makePlayer({ materialIncome: 3, faithIncome: 3, armyIncome: 3 });
+    const p = makePlayer({ materials: 5, faith: 5 });
+    const o = makePlayer({ materials: 10, faith: 10 });
     const r = applyCardEffect(card, p, o);
-    expect(r.opponent.materialIncome).toBe(2);
-    expect(r.opponent.faithIncome).toBe(2);
-    expect(r.opponent.armyIncome).toBe(2);
+    expect(r.player.materials).toBe(9); // 5 + 4
+    expect(r.opponent.materials).toBe(6); // 10 - 4
+    expect(r.player.faith).toBe(9); // 5 + 4
+    expect(r.opponent.faith).toBe(6); // 10 - 4
   });
 
-  it('209 income reduction doesn\'t go below 1', () => {
+  it('209 steal capped by opponent resources', () => {
     const card = findCard(209);
-    const p = makePlayer();
-    const o = makePlayer({ materialIncome: 1, faithIncome: 1, armyIncome: 1 });
+    const p = makePlayer({ materials: 5, faith: 5 });
+    const o = makePlayer({ materials: 2, faith: 1 });
     const r = applyCardEffect(card, p, o);
-    expect(r.opponent.materialIncome).toBe(1);
-    expect(r.opponent.faithIncome).toBe(1);
-    expect(r.opponent.armyIncome).toBe(1);
+    expect(r.player.materials).toBe(7); // 5 + 2
+    expect(r.opponent.materials).toBe(0);
+    expect(r.player.faith).toBe(6); // 5 + 1
+    expect(r.opponent.faith).toBe(0);
   });
 
-  it('502 (Morová rána) damages towers of both players', () => {
+  it('502 (Morová rána) damages towers and resources of both players', () => {
     const card = findCard(502);
-    const p = makePlayer({ tower: 20 });
-    const o = makePlayer({ tower: 20, wall: 5 });
+    const p = makePlayer({ tower: 20, materials: 10, faith: 10, army: 10 });
+    const o = makePlayer({ tower: 20, materials: 10, faith: 10, army: 10 });
     const r = applyCardEffect(card, p, o);
-    expect(r.player.tower).toBe(12); // 20 - 8
-    expect(r.opponent.tower).toBe(12); // 20 - 8 (not from dealDamage on wall)
+    expect(r.player.tower).toBe(15); // 20 - 5
+    expect(r.opponent.tower).toBe(15); // 20 - 5
+    expect(r.player.materials).toBe(7); // 10 - 3
+    expect(r.opponent.materials).toBe(7);
   });
 
-  it('512 (Zloději) steals 3 materials, player gets 1', () => {
+  it('512 (Zloději) steals 2 materials', () => {
     const card = findCard(512);
     const p = makePlayer({ materials: 5 });
     const o = makePlayer({ materials: 10 });
     const r = applyCardEffect(card, p, o);
-    expect(r.opponent.materials).toBe(7); // 10 - 3
-    expect(r.player.materials).toBe(6); // 5 + 1
+    expect(r.opponent.materials).toBe(8); // 10 - 2
+    expect(r.player.materials).toBe(7); // 5 + 2
   });
 
   it('cancelled attack still applies self-damage (103 Tamerlánův děs)', () => {
@@ -269,14 +274,15 @@ describe('Income card effects', () => {
     expect(r.player.faithIncome).toBe(3); // 2 + 1 (special rule)
   });
 
-  it('216 (Vatikánský koncil) steals 2 from each income', () => {
-    const card = findCard(216); // effectType is 'attack'
-    const p = makePlayer({ materialIncome: 2, faithIncome: 2, armyIncome: 2 });
-    const o = makePlayer({ materialIncome: 4, faithIncome: 4, armyIncome: 4 });
+  it('216 (Vatikánský koncil) steals 6 from each resource', () => {
+    const card = findCard(216); // effectType is 'special'
+    const p = makePlayer({ materials: 5, faith: 5, army: 5 });
+    const o = makePlayer({ materials: 10, faith: 10, army: 10 });
     const r = applyCardEffect(card, p, o);
-    // Income steal is in attack side effects
-    expect(r.player.materialIncome).toBe(4); // 2 + 2
-    expect(r.opponent.materialIncome).toBe(2); // 4 - 2
+    expect(r.player.materials).toBe(11); // 5 + 6
+    expect(r.opponent.materials).toBe(4); // 10 - 6
+    expect(r.player.faith).toBe(11);
+    expect(r.opponent.faith).toBe(4);
   });
 
   it('108 (Relikvie Svatých) sets cannotAttackTower', () => {
@@ -297,13 +303,13 @@ describe('Income card effects', () => {
 // ============ Resource effects ============
 
 describe('Resource card effects', () => {
-  it('304 (Kámen mudrců) +5 to all resources', () => {
+  it('304 (Kámen mudrců) +3 to all resources', () => {
     const card = findCard(304);
     const p = makePlayer({ materials: 5, faith: 5, army: 5 });
     const r = applyCardEffect(card, p, makePlayer());
-    expect(r.player.materials).toBe(10);
-    expect(r.player.faith).toBe(10);
-    expect(r.player.army).toBe(10);
+    expect(r.player.materials).toBe(8);
+    expect(r.player.faith).toBe(8);
+    expect(r.player.army).toBe(8);
   });
 
   it('310 (Transmutace olova) converts 4 faith to 10 materials', () => {
