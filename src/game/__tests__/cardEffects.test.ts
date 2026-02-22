@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { applyCardEffect } from '../cardEffects';
 import { canPlayCard, payCardCost, getEffectiveCost, dealDamage, checkCombo, applyComboBonus } from '../gameLogic';
-import { ALL_CARDS } from '../cards';
+import { ALL_CARDS, getCardsForFaction } from '../cards';
 import type { PlayerState, Card } from '../types';
 
 function makePlayer(overrides: Partial<PlayerState> = {}): any {
@@ -953,7 +953,6 @@ describe('Reaction cards (601-610)', () => {
   });
 
   it('reaction cards are included in faction decks', () => {
-    const { getCardsForFaction } = require('../cards');
     const romansDeck = getCardsForFaction('romans');
     // Romans should get roman reactions (605, 608) + neutral reactions (601, 602)
     expect(romansDeck.some((c: Card) => c.id === 605)).toBe(true);
