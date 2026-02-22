@@ -69,7 +69,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       </div>
 
       {/* Battle field */}
-      <div className={cn('flex-1 flex items-center justify-center gap-2 sm:gap-12 relative px-1 sm:px-8 min-h-0', isLandscape && 'gap-4')}>
+      <div className={cn('shrink-0 sm:flex-1 flex items-center justify-center gap-2 sm:gap-12 relative px-1 sm:px-8 min-h-[120px] sm:min-h-0', isLandscape && 'gap-4 min-h-[90px]')}>
         {/* Opponent's traps indicator */}
         {opponent.reactions.length > 0 && (
           <div className="absolute top-1 right-1 sm:top-2 sm:right-4 z-10">
