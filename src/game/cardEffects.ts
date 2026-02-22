@@ -267,6 +267,7 @@ export function applyCardEffect(
       if (card.id === 504) {
         p.discard = [...p.discard, ...p.hand]; p.hand = [];
         o.discard = [...o.discard, ...o.hand]; o.hand = [];
+        // drawExtra = 5 but skipDrawToHand = true (handled in Index.tsx)
         drawExtra = 5;
         opponentDrawToHand = true;
       }
