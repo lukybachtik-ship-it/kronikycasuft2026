@@ -375,7 +375,10 @@ const Index = () => {
 
     newState = checkWinCondition(newState);
 
-    if (!newState.winner && !playAgain) {
+    if (!newState.winner && playAgain) {
+      // Play again: keep same player's turn but increment turnNumber so AI useEffect re-triggers
+      newState = { ...newState, turnNumber: newState.turnNumber + 1 };
+    } else if (!newState.winner && !playAgain) {
       const pNum = playerKey === 'player1' ? 1 : 2;
       const nextTurn = pNum === 1 ? 2 : 1;
       const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
