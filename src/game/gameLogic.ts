@@ -52,6 +52,10 @@ export function getEffectiveCost(player: PlayerState, card: Card): number {
   let cost = card.cost;
   // Rychlá oprava (523): costs 1 less when wall = 0
   if (card.id === 523 && player.wall === 0) cost = Math.max(0, cost - 1);
+  // Scipio Africanus (leader 3): army cards with cost >= 10 cost 2 less
+  if (player.leaderId === 3 && card.resourceType === 'army' && card.cost >= 10) {
+    cost = Math.max(0, cost - 2);
+  }
   return cost;
 }
 
