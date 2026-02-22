@@ -89,7 +89,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
         'relative rounded-sm border-2 flex flex-col cursor-pointer transition-all duration-200 select-none group overflow-hidden',
         factionAccentColors[faction] || 'border-border',
         `bg-gradient-to-b ${factionBgGradients[faction] || factionBgGradients.neutral}`,
-        isTiny ? 'w-14 h-20 text-[8px]' : isCompact ? 'w-[4.5rem] h-[6.5rem] sm:w-24 sm:h-36 text-[10px]' : 'w-[8.5rem] h-[13.5rem]',
+        isTiny ? 'w-14 h-20 text-[8px]' : isCompact ? 'w-[4.5rem] h-[6.5rem] sm:w-24 sm:h-36 text-[10px]' : 'w-full h-auto min-h-[13.5rem] max-w-[8.5rem] sm:w-[8.5rem] sm:h-[13.5rem] sm:max-w-none',
         canPlay
           ? 'hover:-translate-y-3 hover:shadow-lg hover:shadow-primary/30 hover:border-primary/50 active:-translate-y-1'
           : 'opacity-50 cursor-not-allowed',

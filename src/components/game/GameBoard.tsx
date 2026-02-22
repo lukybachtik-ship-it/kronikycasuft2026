@@ -37,7 +37,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
   const isLandscape = useIsLandscape();
 
   return (
-    <div className="flex flex-col h-[100dvh] stone-texture overflow-hidden">
+    <div className="flex flex-col h-[100dvh] stone-texture overflow-y-auto overflow-x-hidden">
       {/* Opponent stats */}
       <div className={cn('relative shrink-0', isLandscape ? 'p-0.5 px-1' : 'p-1.5 sm:p-3', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
         <PlayerStats player={opponent} isOpponent isActive={!isMyTurn} />
