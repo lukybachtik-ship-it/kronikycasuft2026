@@ -859,3 +859,121 @@ describe('New Neutral cards (529-543)', () => {
     expect(r.player.tower).toBe(10);
   });
 });
+
+// ============ Reaction cards (601-610) ============
+
+describe('Reaction cards (601-610)', () => {
+  it('all reaction cards exist and have isReaction flag', () => {
+    for (let id = 601; id <= 610; id++) {
+      const card = findCard(id);
+      expect(card.isReaction).toBe(true);
+    }
+  });
+
+  it('601 (Zvedací most) is a defense reaction targeting wall', () => {
+    const card = findCard(601);
+    expect(card.effectType).toBe('defense');
+    expect(card.target).toBe('Zeď');
+    expect(card.cost).toBe(4);
+    expect(card.resourceType).toBe('faith');
+  });
+
+  it('602 (Vlčí jáma) cancels army attack and deals 3 damage', () => {
+    const card = findCard(602);
+    expect(card.effectType).toBe('attack');
+    expect(card.effectValue).toBe(3);
+    expect(card.cost).toBe(3);
+  });
+
+  it('603 (Nastavené zrcadlo) is a philosopher reaction', () => {
+    const card = findCard(603);
+    expect(card.faction).toBe('philosophers');
+    expect(card.effectType).toBe('special');
+    expect(card.cost).toBe(6);
+  });
+
+  it('604 (Mučednictví) heals tower by 15 when tower < 10', () => {
+    const card = findCard(604);
+    expect(card.faction).toBe('teutonic');
+    expect(card.effectType).toBe('defense');
+    expect(card.effectValue).toBe(15);
+    expect(card.target).toBe('Věž');
+    // Simulate the reaction effect
+    const p = makePlayer({ tower: 5 });
+    const r = applyCardEffect(card, p, makePlayer());
+    expect(r.player.tower).toBe(20); // 5 + 15
+  });
+
+  it('605 (Protiútok Legie) deals 8 damage to opponent wall', () => {
+    const card = findCard(605);
+    expect(card.faction).toBe('romans');
+    expect(card.effectType).toBe('attack');
+    expect(card.effectValue).toBe(8);
+    // Simulate the reaction effect
+    const o = makePlayer({ wall: 15 });
+    const r = applyCardEffect(card, makePlayer(), o);
+    expect(r.opponent.wall).toBe(7); // 15 - 8
+  });
+
+  it('606 (Úplatek generálovi) is a papal special reaction', () => {
+    const card = findCard(606);
+    expect(card.faction).toBe('papal');
+    expect(card.effectType).toBe('special');
+    expect(card.cost).toBe(8);
+  });
+
+  it('607 (Skrytá dýka) pierces 5 to tower', () => {
+    const card = findCard(607);
+    expect(card.faction).toBe('papal');
+    expect(card.effectType).toBe('attack');
+    expect(card.effectValue).toBe(5);
+    expect(card.target).toBe('Věž');
+  });
+
+  it('608 (Falešný ústup) is a roman special reaction', () => {
+    const card = findCard(608);
+    expect(card.faction).toBe('romans');
+    expect(card.effectType).toBe('special');
+    expect(card.cost).toBe(3);
+  });
+
+  it('609 (Boží hněv) deals 7 damage to wall+tower', () => {
+    const card = findCard(609);
+    expect(card.faction).toBe('teutonic');
+    expect(card.effectType).toBe('attack');
+    expect(card.effectValue).toBe(7);
+    expect(card.target).toBe('Vše');
+  });
+
+  it('610 (Časová kapsa) is a philosopher special reaction', () => {
+    const card = findCard(610);
+    expect(card.faction).toBe('philosophers');
+    expect(card.effectType).toBe('special');
+    expect(card.cost).toBe(5);
+  });
+
+  it('reaction cards are included in faction decks', () => {
+    const { getCardsForFaction } = require('../cards');
+    const romansDeck = getCardsForFaction('romans');
+    // Romans should get roman reactions (605, 608) + neutral reactions (601, 602)
+    expect(romansDeck.some((c: Card) => c.id === 605)).toBe(true);
+    expect(romansDeck.some((c: Card) => c.id === 608)).toBe(true);
+    expect(romansDeck.some((c: Card) => c.id === 601)).toBe(true);
+    // But not teutonic reactions
+    expect(romansDeck.some((c: Card) => c.id === 604)).toBe(false);
+  });
+
+  it('reaction cards do not count for combo system', () => {
+    const card = findCard(605); // roman reaction
+    const p = makePlayer({ lastFactionPlayed: 'romans', comboCounter: 1 });
+    const { comboActivated, player } = checkCombo(p as any, card);
+    expect(comboActivated).toBe(false);
+    expect(player.comboCounter).toBe(0);
+  });
+
+  it('reaction cards can be played if player has resources', () => {
+    const card = findCard(601); // costs 4 faith
+    expect(canPlayCard(makePlayer({ faith: 4 }), card)).toBe(true);
+    expect(canPlayCard(makePlayer({ faith: 3 }), card)).toBe(false);
+  });
+});
