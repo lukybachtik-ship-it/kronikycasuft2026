@@ -34,6 +34,10 @@ export interface PlayerState {
   reactions: Card[]; // face-down reaction cards
   comboCounter: number; // consecutive faction cards played
   lastFactionPlayed: Faction | null;
+  leaderId?: number; // leader mode
+  leaderAbilityUsed?: boolean;
+  leaderPassiveStacks?: number;
+  leaderWallAtTurnStart?: number;
 }
 
 export interface GameState {
@@ -51,6 +55,8 @@ export interface GameState {
   towerImmuneFaith?: { player1: boolean; player2: boolean };
   cannotAttackTower?: { player1: boolean; player2: boolean };
   playLog?: Array<{ turn: number; playerName: string; cardName: string; cardId: number }>;
+  leadersEnabled?: boolean;
+  revealedTopCard?: Card | null; // Alexander VI passive
 }
 
 export interface GameRoom {

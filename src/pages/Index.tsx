@@ -2,7 +2,9 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { FactionSelect } from '@/components/game/FactionSelect';
+import { LeaderSelect } from '@/components/game/LeaderSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
 import { FactionWins } from '@/components/game/FactionWins';
 import { GameBoard } from '@/components/game/GameBoard';
@@ -17,6 +19,8 @@ import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
 import { supabase } from '@/lib/supabase';
 import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, AIDifficulty } from '@/game/aiOpponent';
+import { Leader, getLeaderById } from '@/game/leaders';
+import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard';
@@ -53,6 +57,12 @@ const Index = () => {
   const aiTurnRef = useRef(false);
   const aiLastCardsRef = useRef<number[]>([]);
 
+  // Leaders mode state
+  const [leadersEnabled, setLeadersEnabled] = useState(false);
+  const [showLeaderSelect, setShowLeaderSelect] = useState(false);
+  const [selectedLeader, setSelectedLeader] = useState<Leader | null>(null);
+  const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
+
   const mp = useMultiplayer();
 
   const showEffect = useCallback((type: EffectType, target: 'player' | 'opponent') => {
@@ -80,7 +90,28 @@ const Index = () => {
     }
   }, [singleplayerMode, mp]);
 
-  // === Multiplayer handlers ===
+  // Inject leader data into multiplayer game state when game starts
+  useEffect(() => {
+    if (!leadersEnabled || !selectedLeader || singleplayerMode) return;
+    if (mp.status !== 'playing' || !mp.gameState) return;
+    // Only inject once - check if leader data is already present
+    const myKey = mp.playerNumber === 1 ? 'player1' : 'player2';
+    if (mp.gameState[myKey].leaderId) return;
+    
+    const updatedState = {
+      ...mp.gameState,
+      leadersEnabled: true,
+      [myKey]: {
+        ...mp.gameState[myKey],
+        leaderId: selectedLeader.id,
+        leaderAbilityUsed: false,
+        leaderPassiveStacks: 0,
+        leaderWallAtTurnStart: mp.gameState[myKey].wall,
+      },
+    };
+    mp.updateGameState(updatedState);
+  }, [mp.status, mp.gameState?.turnNumber, leadersEnabled, selectedLeader, singleplayerMode]);
+
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
     mp.createRoom(playerName);
@@ -93,7 +124,15 @@ const Index = () => {
 
   const handleFactionSelect = (faction: Faction) => {
     setSelectedFaction(faction);
-    if (singleplayerMode) {
+    if (leadersEnabled && !singleplayerMode) {
+      // Go to leader select after faction
+      setShowFactionSelect(false);
+      setShowLeaderSelect(true);
+    } else if (singleplayerMode) {
+      if (leadersEnabled) {
+        // Even though AI is without leaders, let the player pick a leader
+        // Actually, the spec says AI without leaders for now, so no leader select in SP
+      }
       // Start singleplayer game
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
       const aiFaction = factions.filter(f => f !== faction)[Math.floor(Math.random() * 3)];
@@ -104,6 +143,16 @@ const Index = () => {
       setShowFactionSelect(false);
     } else {
       mp.selectFaction(faction);
+    }
+  };
+
+  const handleLeaderSelect = (leader: Leader) => {
+    setSelectedLeader(leader);
+    // For multiplayer with leaders: select faction + store leader
+    // We need to send faction to MP and store leader locally
+    if (selectedFaction) {
+      mp.selectFaction(selectedFaction);
+      setShowLeaderSelect(false);
     }
   };
 
@@ -306,6 +355,15 @@ const Index = () => {
       playLog: newLog,
     };
 
+    // Apply leader end-of-turn passive (konec_tahu)
+    if (newState.leadersEnabled && player.leaderId) {
+      const ls = { leaderId: player.leaderId, abilityUsed: player.leaderAbilityUsed || false, passiveStacks: player.leaderPassiveStacks || 0, wallAtTurnStart: player.leaderWallAtTurnStart || 0 };
+      const endResult = applyEndTurnPassive(player, ls, player.leaderWallAtTurnStart || player.wall);
+      player = endResult.player;
+      player.leaderPassiveStacks = endResult.leaderState.passiveStacks;
+      newState = { ...newState, [playerKey]: player };
+    }
+
     if (opponent.tower <= 0 || player.tower <= 0) {
       showEffect('destroy', opponent.tower <= 0 ? 'opponent' : 'player');
     }
@@ -332,7 +390,16 @@ const Index = () => {
           turnNumber: newState.turnNumber + 2,
         };
       } else {
-        const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
+        let nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
+        // Apply leader turn-start passive for the next player
+        if (newState.leadersEnabled && nextPlayer.leaderId) {
+          const nls = { leaderId: nextPlayer.leaderId, abilityUsed: nextPlayer.leaderAbilityUsed || false, passiveStacks: nextPlayer.leaderPassiveStacks || 0, wallAtTurnStart: nextPlayer.wall };
+          const startResult = applyTurnStartPassive(nextPlayer, newState[playerKey], nls);
+          nextPlayer = startResult.player;
+          nextPlayer.leaderPassiveStacks = startResult.leaderState.passiveStacks;
+          nextPlayer.leaderWallAtTurnStart = nextPlayer.wall; // track for Hadrianus
+          newState = { ...newState, revealedTopCard: startResult.revealTopCard || null };
+        }
         newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
       }
     }
@@ -409,8 +476,32 @@ const Index = () => {
     player = result.player;
     opponent = result.opponent;
     let playAgain = result.playAgain;
-    const drawExtra = result.drawExtra;
+    let drawExtra = result.drawExtra;
     const skipTurnsToAdd = result.skipTurnsToAdd;
+
+    // Apply leader passive: karta_zahrana (for the player who played the card)
+    if (gs.leadersEnabled && player.leaderId) {
+      const ls = { leaderId: player.leaderId, abilityUsed: player.leaderAbilityUsed || false, passiveStacks: player.leaderPassiveStacks || 0, wallAtTurnStart: player.leaderWallAtTurnStart || 0 };
+      const passiveResult = applyCardPlayedPassive(player, opponent, ls, card);
+      player = passiveResult.player;
+      opponent = passiveResult.opponent;
+      player.leaderPassiveStacks = passiveResult.leaderState.passiveStacks;
+      // Apply bonus damage from leader
+      if (passiveResult.bonusDamage > 0 && !cancelAttack) {
+        opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+      }
+      if (passiveResult.extraDraw > 0) {
+        drawExtra += passiveResult.extraDraw;
+      }
+    }
+
+    // Apply leader passive: souperova_karta_zahrana (for the opponent)
+    if (gs.leadersEnabled && opponent.leaderId) {
+      const ols = { leaderId: opponent.leaderId, abilityUsed: opponent.leaderAbilityUsed || false, passiveStacks: opponent.leaderPassiveStacks || 0, wallAtTurnStart: opponent.leaderWallAtTurnStart || 0 };
+      const oppPassive = applyOpponentCardPassive(opponent, ols, card);
+      opponent = oppPassive.player;
+      opponent.leaderPassiveStacks = oppPassive.leaderState.passiveStacks;
+    }
 
     const postReaction = checkPostReactions(card, player, opponent);
     player = postReaction.player;
@@ -671,6 +762,9 @@ const Index = () => {
       setShowDifficultySelect(false);
       setShowFactionSelect(false);
       setSelectedFaction(null);
+      setSelectedLeader(null);
+      setShowLeaderSelect(false);
+      setLeadersEnabled(false);
       aiLastCardsRef.current = [];
     } else {
       window.location.reload();
@@ -728,6 +822,34 @@ const Index = () => {
     );
   }
 
+  // === LEADER ABILITY HANDLER ===
+  const handleUseLeaderAbility = () => {
+    const gs = activeGameState;
+    if (!gs || gs.winner || !gs.leadersEnabled) return;
+    if (gs.currentTurn !== activePlayerNumber) return;
+
+    const playerKey = activePlayerNumber === 1 ? 'player1' : 'player2';
+    const opponentKey = activePlayerNumber === 1 ? 'player2' : 'player1';
+    const player = gs[playerKey];
+    if (!player.leaderId || player.leaderAbilityUsed) return;
+
+    const ls = { leaderId: player.leaderId, abilityUsed: player.leaderAbilityUsed || false, passiveStacks: player.leaderPassiveStacks || 0, wallAtTurnStart: player.leaderWallAtTurnStart || 0 };
+    const result = useLeaderAbility({ ...player }, { ...gs[opponentKey] }, ls);
+
+    if (result.needsInteraction) {
+      // For now, handle simple abilities directly; complex ones need pending action
+      // TODO: Add full interaction support for leader abilities
+      // For abilities without interaction, apply directly
+    }
+
+    const newState: GameState = {
+      ...gs,
+      [playerKey]: { ...result.player, leaderAbilityUsed: result.leaderState.abilityUsed, leaderPassiveStacks: result.leaderState.passiveStacks },
+      [opponentKey]: result.opponent,
+    };
+    updateActiveGameState(newState);
+  };
+
   // === GAME SCREEN ===
   if (activeStatus === 'playing' && activeGameState) {
     return (
@@ -742,7 +864,29 @@ const Index = () => {
         pendingAction={pendingAction}
         onPendingDiscard={handlePendingDiscard}
         onOptionalPayment={handleOptionalPayment}
+        onUseLeaderAbility={activeGameState.leadersEnabled ? handleUseLeaderAbility : undefined}
       />
+    );
+  }
+
+  // === LEADER SELECT (multiplayer with leaders enabled) ===
+  if (showLeaderSelect && selectedFaction) {
+    return (
+      <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center mb-8"
+        >
+          <h2 className="font-medieval text-3xl text-primary text-glow mb-2">
+            Vyber si vůdce
+          </h2>
+          <p className="text-muted-foreground">
+            Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
+          </p>
+        </motion.div>
+        <LeaderSelect faction={selectedFaction} onSelect={handleLeaderSelect} selectedLeaderId={selectedLeader?.id} />
+      </div>
     );
   }
 
@@ -767,6 +911,9 @@ const Index = () => {
               Místnost: <span className="font-heading text-foreground">{mp.roomCode}</span>
               {mp.opponentName && <> • Soupeř: <span className="font-heading text-foreground">{mp.opponentName}</span></>}
             </p>
+          )}
+          {leadersEnabled && !singleplayerMode && (
+            <p className="text-sm text-accent-foreground mt-1">👑 Hra s vůdci</p>
           )}
           {!singleplayerMode && mp.opponentFaction && (
             <p className="text-sm text-muted-foreground mt-1">
@@ -893,6 +1040,18 @@ const Index = () => {
           >
             🤖 Hrát proti AI
           </Button>
+
+          {/* Leaders mode checkbox */}
+          <div className="flex items-center justify-center gap-2">
+            <Checkbox
+              id="leaders-mode"
+              checked={leadersEnabled}
+              onCheckedChange={(checked) => setLeadersEnabled(!!checked)}
+            />
+            <label htmlFor="leaders-mode" className="text-sm font-heading text-foreground/80 cursor-pointer">
+              👑 Hra s vůdci
+            </label>
+          </div>
 
           <Button
             onClick={handleCreateRoom}

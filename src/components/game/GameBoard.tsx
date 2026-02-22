@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsLandscape } from '@/hooks/use-landscape';
 import type { PendingAction } from '@/pages/Index';
+import { getLeaderById } from '@/game/leaders';
 
 interface GameBoardProps {
   gameState: GameState;
@@ -26,21 +27,31 @@ interface GameBoardProps {
   pendingAction?: PendingAction | null;
   onPendingDiscard?: (selectedIndices: number[]) => void;
   onOptionalPayment?: (accepted: boolean) => void;
+  onUseLeaderAbility?: () => void;
 }
 
-export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment }: GameBoardProps) {
+export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onUseLeaderAbility }: GameBoardProps) {
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
   const [viewingTrap, setViewingTrap] = useState<Card | null>(null);
   const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
   const isLandscape = useIsLandscape();
+  const myLeader = me.leaderId ? getLeaderById(me.leaderId) : null;
+  const oppLeader = opponent.leaderId ? getLeaderById(opponent.leaderId) : null;
 
   return (
     <div className="flex flex-col h-[100dvh] stone-texture overflow-y-auto overflow-x-hidden">
       {/* Opponent stats */}
       <div className={cn('relative shrink-0', isLandscape ? 'p-0.5 px-1' : 'p-1.5 sm:p-3', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
-        <PlayerStats player={opponent} isOpponent isActive={!isMyTurn} />
+        <div className="flex items-center gap-1">
+          <div className="flex-1"><PlayerStats player={opponent} isOpponent isActive={!isMyTurn} /></div>
+          {oppLeader && gameState.leadersEnabled && (
+            <div className="text-[8px] sm:text-[9px] font-heading text-muted-foreground shrink-0">
+              👑 {oppLeader.name}
+            </div>
+          )}
+        </div>
         {effectAnim?.target === 'opponent' && (
           <EffectAnimation effect={effectAnim.type} target="opponent" />
         )}
@@ -146,6 +157,40 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
           </Popover>
           <CardLog gameState={gameState} />
           </div>
+          {/* Leader ability button */}
+          {myLeader && gameState.leadersEnabled && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button className={cn(
+                  'text-[8px] sm:text-[9px] font-heading transition-colors underline decoration-dotted touch-manipulation',
+                  me.leaderAbilityUsed ? 'text-muted-foreground/50' : 'text-accent-foreground hover:text-foreground'
+                )}>
+                  👑 {myLeader.name}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-60 sm:w-72 p-2 sm:p-3 text-xs" side="top">
+                <p className="font-heading text-xs sm:text-sm text-primary mb-1">👑 {myLeader.name}</p>
+                <div className="space-y-1.5">
+                  <div>
+                    <p className="font-heading font-semibold text-foreground text-[10px] sm:text-xs">⚡ {myLeader.passive.name}</p>
+                    <p className="text-muted-foreground text-[9px] sm:text-[10px]">{myLeader.passive.description}</p>
+                  </div>
+                  <div className="border-t border-border pt-1.5">
+                    <p className="font-heading font-semibold text-foreground text-[10px] sm:text-xs">🌟 {myLeader.ability.name}</p>
+                    <p className="text-muted-foreground text-[9px] sm:text-[10px] mb-1">{myLeader.ability.description}</p>
+                    {isMyTurn && !me.leaderAbilityUsed && onUseLeaderAbility && (
+                      <Button size="sm" className="w-full text-[10px] font-heading" onClick={onUseLeaderAbility}>
+                        🌟 Použít schopnost
+                      </Button>
+                    )}
+                    {me.leaderAbilityUsed && (
+                      <p className="text-[9px] text-muted-foreground/60 italic">Schopnost již použita</p>
+                    )}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
       </div>
 
