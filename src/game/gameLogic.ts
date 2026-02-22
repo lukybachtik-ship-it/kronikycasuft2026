@@ -64,6 +64,12 @@ export function canPlayCard(player: PlayerState, card: Card): boolean {
   if (card.id === 418) return player.army >= 5;
   // Obchod s kořením (415): requires wall > 10
   if (card.id === 415 && player.wall <= 10) return false;
+  // Hněv Velmistra (116): requires faith > 10
+  if (card.id === 116 && player.faith <= 10) return false;
+  // Dobrovolník (120): requires 5 army to sacrifice
+  if (card.id === 120 && player.army < 5) return false;
+  // Alchymistická dílna (312): requires 6 materials to sacrifice
+  if (card.id === 312 && player.materials < 6) return false;
   
   return resource >= getEffectiveCost(player, card);
 }
