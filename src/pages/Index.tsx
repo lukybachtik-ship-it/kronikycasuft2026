@@ -23,7 +23,7 @@ import { Leader, getLeaderById } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 
 export interface PendingAction {
-  type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' |
+  type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' | 'spy_view' |
     'leader_choose_resource' | 'leader_choose_card' | 'leader_spy_discard_steal' |
     'leader_choose_army_card' | 'leader_choose_from_revealed' | 'leader_auto_play' |
     'leader_choose_from_discard';
@@ -448,6 +448,9 @@ const Index = () => {
     let opponent = { ...gs[opponentKey] };
     const card = player.hand[cardIndex];
 
+    // Save pre-cost army for condition checks (e.g., Válečný slon, Katapulta)
+    const preCostArmy = player.army;
+
     player = payCardCost(player, card);
     player = { ...player, hand: [...player.hand] };
     player.hand.splice(cardIndex, 1);
@@ -478,6 +481,7 @@ const Index = () => {
       halfDamage: !!(gs.halfDamageNextTurn as any)?.[playerKey],
       cannotAttackTower: !!(gs.cannotAttackTower as any)?.[playerKey],
       towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.[opponentKey],
+      preCostArmy,
     };
 
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
@@ -586,6 +590,17 @@ const Index = () => {
       return true;
     }
 
+    // Spy cards: show opponent's hand before continuing
+    if (!isAI && (card.id === 542 || card.id === 220)) {
+      const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
+      setPendingAction({
+        type: 'spy_view', cards: [...opponent.hand], count: 0,
+        description: card.id === 542 ? 'Špión: Soupeřova ruka' : 'Papežský agent: Soupeřova ruka',
+        playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
+      });
+      return true;
+    }
+
     // AI handles special cards immediately
     if (isAI) {
       if (card.id === 207 || card.id === 315) {
@@ -668,6 +683,16 @@ const Index = () => {
       }
     }
 
+    setPendingAction(null);
+    finalizeTurn(gameStateSnapshot, playerKey, opponentKey, player, opponent, card, playAgain, 0, { cannotAttackTower: false, halfDamage: false, towerImmuneFaith: false, skipOpponent: 0 });
+  };
+
+  const handleSpyViewDismiss = () => {
+    if (!pendingAction || pendingAction.type !== 'spy_view') return;
+    const { playerKey, opponentKey, gameStateSnapshot, playAgain } = pendingAction;
+    const player = { ...gameStateSnapshot[playerKey] };
+    const opponent = { ...gameStateSnapshot[opponentKey] };
+    const card = gameStateSnapshot.lastPlayedCard!;
     setPendingAction(null);
     finalizeTurn(gameStateSnapshot, playerKey, opponentKey, player, opponent, card, playAgain, 0, { cannotAttackTower: false, halfDamage: false, towerImmuneFaith: false, skipOpponent: 0 });
   };
@@ -988,6 +1013,7 @@ const Index = () => {
         pendingAction={pendingAction}
         onPendingDiscard={handlePendingDiscard}
         onOptionalPayment={handleOptionalPayment}
+        onSpyViewDismiss={handleSpyViewDismiss}
         onUseLeaderAbility={activeGameState.leadersEnabled ? handleUseLeaderAbility : undefined}
         onLeaderResourceChoice={handleLeaderResourceChoice}
         onLeaderCardChoice={handleLeaderCardChoice}

@@ -27,6 +27,7 @@ interface GameBoardProps {
   pendingAction?: PendingAction | null;
   onPendingDiscard?: (selectedIndices: number[]) => void;
   onOptionalPayment?: (accepted: boolean) => void;
+  onSpyViewDismiss?: () => void;
   onUseLeaderAbility?: () => void;
   onLeaderResourceChoice?: (resource: string) => void;
   onLeaderCardChoice?: (cardIndex: number) => void;
@@ -34,7 +35,7 @@ interface GameBoardProps {
   onLeaderAutoPlay?: () => void;
 }
 
-export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onUseLeaderAbility, onLeaderResourceChoice, onLeaderCardChoice, onLeaderSpyChoice, onLeaderAutoPlay }: GameBoardProps) {
+export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onSpyViewDismiss, onUseLeaderAbility, onLeaderResourceChoice, onLeaderCardChoice, onLeaderSpyChoice, onLeaderAutoPlay }: GameBoardProps) {
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
@@ -286,6 +287,32 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
             className="w-full font-heading"
           >
             Zahodit vybranou kartu
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Spy view: show opponent's hand (read-only) */}
+      <Dialog open={!!pendingAction && pendingAction.type === 'spy_view'} onOpenChange={() => {}}>
+        <DialogContent className="max-w-lg" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">🕵️ {pendingAction?.description}</DialogTitle>
+            <DialogDescription>Prohlédni si soupeřovy karty</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2 justify-center py-2 max-h-[50vh] overflow-y-auto">
+            {pendingAction?.cards.map((card, i) => (
+              <div key={`spy-view-${card.id}-${i}`}>
+                <GameCard card={card} canPlay={false} isSmall />
+              </div>
+            ))}
+          </div>
+          {(pendingAction?.cards.length === 0) && (
+            <p className="text-sm text-muted-foreground text-center py-4">Soupeř nemá žádné karty v ruce</p>
+          )}
+          <Button
+            onClick={() => onSpyViewDismiss?.()}
+            className="w-full font-heading"
+          >
+            ✅ Rozumím
           </Button>
         </DialogContent>
       </Dialog>

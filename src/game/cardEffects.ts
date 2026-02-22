@@ -14,6 +14,7 @@ export interface EffectFlags {
   halfDamage?: boolean;
   cannotAttackTower?: boolean;
   towerImmuneFaith?: boolean;
+  preCostArmy?: number;
 }
 
 export interface SetFlags {
@@ -157,8 +158,8 @@ export function applyCardEffect(
       if (card.id === 217) o.faith = Math.max(0, o.faith - 1); // ZTRÁTA 1 Víra (soupeř)
       if (card.id === 123 && o.faith > 0) o.faith = Math.max(0, o.faith - 4); // ZTRÁTA 4 Víra (soupeř)
       if (card.id === 420 && p.wall > 15) o.tower = Math.max(0, o.tower - (flags.halfDamage ? 2 : 5)); // PRŮRAZ 5 navíc
-      if (card.id === 422 && p.army > 10) o = dealDamage(o, flags.halfDamage ? 4 : 8, false); // ÚTOK 8 navíc (Zeď)
-      if (card.id === 540 && p.army > 15) o.tower = Math.max(0, o.tower - (flags.halfDamage ? 4 : 8)); // PRŮRAZ 8 navíc
+      if (card.id === 422 && (flags.preCostArmy ?? p.army) > 10) o = dealDamage(o, flags.halfDamage ? 4 : 8, false); // ÚTOK 8 navíc (Zeď)
+      if (card.id === 540 && (flags.preCostArmy ?? p.army) > 15) o.tower = Math.max(0, o.tower - (flags.halfDamage ? 4 : 8)); // PRŮRAZ 8 navíc
       break;
     }
 
