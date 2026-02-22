@@ -414,13 +414,13 @@ const Index = () => {
       if (nextPlayerSkips > 0) {
         (newSkipTurns as any)[nextPlayerKey] = nextPlayerSkips - 1;
         newState = { ...newState, skipTurns: { ...newSkipTurns } };
+        // Skipped player still gets income
         const skippedPlayer = applyIncome({ ...newState[nextPlayerKey] });
         const pNum2 = pNum;
-        const currentPlayerWithIncome = applyIncome({ ...newState[playerKey] });
+        // Current player does NOT get extra income — they already got it at start of their turn
         newState = {
           ...newState,
           [nextPlayerKey]: skippedPlayer,
-          [playerKey]: currentPlayerWithIncome,
           currentTurn: pNum2 as 1 | 2,
           phase: 'action',
           turnNumber: newState.turnNumber + 2,

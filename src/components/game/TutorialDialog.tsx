@@ -270,6 +270,108 @@ const steps = [
       </div>
     ),
   },
+  {
+    id: 'keywords',
+    title: '📝 Klíčová slova karet',
+    content: (
+      <div className="space-y-2">
+        <p className="text-foreground/80 text-sm mb-3">Karty používají klíčová slova, která určují typ efektu:</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="bg-red-950/30 border border-red-800/40 rounded p-2">
+            <p className="font-heading text-xs text-red-400 font-bold">⚔️ ÚTOK</p>
+            <p className="text-[10px] text-muted-foreground">Poškodí Zeď, přebytek jde do Věže</p>
+          </div>
+          <div className="bg-orange-950/30 border border-orange-800/40 rounded p-2">
+            <p className="font-heading text-xs text-orange-400 font-bold">🎯 PRŮRAZ</p>
+            <p className="text-[10px] text-muted-foreground">Ignoruje Zeď, útočí přímo na Věž</p>
+          </div>
+          <div className="bg-green-950/30 border border-green-800/40 rounded p-2">
+            <p className="font-heading text-xs text-green-400 font-bold">💚 LÉČENÍ</p>
+            <p className="text-[10px] text-muted-foreground">Přidá body k Věži</p>
+          </div>
+          <div className="bg-blue-950/30 border border-blue-800/40 rounded p-2">
+            <p className="font-heading text-xs text-blue-400 font-bold">🧱 POSÍLENÍ</p>
+            <p className="text-[10px] text-muted-foreground">Přidá body k Zdi</p>
+          </div>
+          <div className="bg-purple-950/30 border border-purple-800/40 rounded p-2">
+            <p className="font-heading text-xs text-purple-400 font-bold">🐍 KRÁDEŽ</p>
+            <p className="text-[10px] text-muted-foreground">Vezme zdroje soupeři a přidá tobě</p>
+          </div>
+          <div className="bg-amber-950/30 border border-amber-800/40 rounded p-2">
+            <p className="font-heading text-xs text-amber-400 font-bold">🔥 OBĚŤ</p>
+            <p className="text-[10px] text-muted-foreground">Zaplatíš extra zdroje za silnější efekt</p>
+          </div>
+          <div className="bg-cyan-950/30 border border-cyan-800/40 rounded p-2">
+            <p className="font-heading text-xs text-cyan-400 font-bold">🔄 HRAJ ZNOVA</p>
+            <p className="text-[10px] text-muted-foreground">Po zahrání dostaneš další tah</p>
+          </div>
+          <div className="bg-yellow-950/30 border border-yellow-800/40 rounded p-2">
+            <p className="font-heading text-xs text-yellow-400 font-bold">❓ PODMÍNKA</p>
+            <p className="text-[10px] text-muted-foreground">Bonus efekt pokud splníš podmínku</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 mt-1">
+          <div className="bg-rose-950/30 border border-rose-800/40 rounded p-2">
+            <p className="font-heading text-xs text-rose-400 font-bold">💀 ZTRÁTA</p>
+            <p className="text-[10px] text-muted-foreground">Soupeř přijde o zdroje</p>
+          </div>
+          <div className="bg-emerald-950/30 border border-emerald-800/40 rounded p-2">
+            <p className="font-heading text-xs text-emerald-400 font-bold">📈 PŘÍJEM</p>
+            <p className="text-[10px] text-muted-foreground">Trvale zvýší příjem zdrojů za tah</p>
+          </div>
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: 'leaders',
+    title: '👑 Vůdci',
+    content: (
+      <div className="space-y-3">
+        <p className="text-foreground/80 text-sm">V režimu Vůdců si každý hráč zvolí jednoho z 3 vůdců své frakce. Každý vůdce má:</p>
+        <div className="space-y-2">
+          <div className="flex items-start gap-3 bg-background/40 border border-primary/30 rounded p-3">
+            <span className="text-xl shrink-0">🔁</span>
+            <div>
+              <p className="font-heading text-sm text-primary">Pasivní schopnost</p>
+              <p className="text-xs text-muted-foreground">Automaticky se aktivuje při splnění podmínky (začátek tahu, zahrání karty, atd.). Působí po celou hru.</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3 bg-background/40 border border-amber-500/30 rounded p-3">
+            <span className="text-xl shrink-0">⚡</span>
+            <div>
+              <p className="font-heading text-sm text-amber-400">Aktivní schopnost (1× za hru)</p>
+              <p className="text-xs text-muted-foreground">Mocný efekt, který můžeš použít jednou za celou hru. Dobře si rozmysli, kdy ho aktivuješ!</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-background/30 border border-border/40 rounded p-2 mt-2">
+          <p className="font-heading text-xs text-foreground mb-1.5">Příklady vůdců:</p>
+          <div className="space-y-1.5 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <FactionIcon faction="romans" size="sm" className="shrink-0" />
+              <span><strong className="text-faction-romans">Caesar</strong> – Armáda &gt; soupeřova → +2 DMG na útočné karty</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <FactionIcon faction="teutonic" size="sm" className="shrink-0" />
+              <span><strong className="text-faction-teutonic">Hermann</strong> – Za každých 5 Víry nad 10 → +1 příjem Víry</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <FactionIcon faction="papal" size="sm" className="shrink-0" />
+              <span><strong className="text-faction-papal">Alexander VI.</strong> – Vidíš soupeřovu vrchní kartu balíčku</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <FactionIcon faction="philosophers" size="sm" className="shrink-0" />
+              <span><strong className="text-faction-philosophers">Da Vinci</strong> – Při HRAJ ZNOVA lízneš kartu navíc</span>
+            </div>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground bg-background/30 rounded p-2">
+          💡 Vůdce aktivuješ zaškrtnutím "Hrát s vůdci" při výběru frakce. Režim funguje i proti AI!
+        </p>
+      </div>
+    ),
+  },
 ];
 
 export function TutorialDialog({ open, onClose }: TutorialDialogProps) {
