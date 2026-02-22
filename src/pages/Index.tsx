@@ -435,9 +435,14 @@ const Index = () => {
       }
     }
 
-    player = drawToHandSize(player);
-    if (drawExtra > 0) {
-      player = drawCards(player, drawExtra);
+    // Card 504 (Zatmění slunce): draw exactly 5, don't refill to hand size
+    if (card.id === 504) {
+      player = drawCards(player, 5);
+    } else {
+      player = drawToHandSize(player);
+      if (drawExtra > 0) {
+        player = drawCards(player, drawExtra);
+      }
     }
 
     // Handle cards that need discard choices
