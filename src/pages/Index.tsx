@@ -408,35 +408,42 @@ const Index = () => {
       newState = { ...newState, turnNumber: newState.turnNumber + 1 };
     } else if (!newState.winner && !playAgain) {
       const pNum = playerKey === 'player1' ? 1 : 2;
-      const nextTurn = pNum === 1 ? 2 : 1;
-      const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-      const nextPlayerSkips = (newSkipTurns as any)[nextPlayerKey] || 0;
-      if (nextPlayerSkips > 0) {
-        (newSkipTurns as any)[nextPlayerKey] = nextPlayerSkips - 1;
-        newState = { ...newState, skipTurns: { ...newSkipTurns } };
-        // Skipped player still gets income
-        const skippedPlayer = applyIncome({ ...newState[nextPlayerKey] });
-        const pNum2 = pNum;
-        // Current player does NOT get extra income — they already got it at start of their turn
-        newState = {
-          ...newState,
-          [nextPlayerKey]: skippedPlayer,
-          currentTurn: pNum2 as 1 | 2,
-          phase: 'action',
-          turnNumber: newState.turnNumber + 2,
-        };
-      } else {
-        let nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
-        // Apply leader turn-start passive for the next player
-        if (newState.leadersEnabled && nextPlayer.leaderId) {
-          const nls = { leaderId: nextPlayer.leaderId, abilityUsed: nextPlayer.leaderAbilityUsed || false, passiveStacks: nextPlayer.leaderPassiveStacks || 0, wallAtTurnStart: nextPlayer.wall };
-          const startResult = applyTurnStartPassive(nextPlayer, newState[playerKey], nls);
-          nextPlayer = startResult.player;
-          nextPlayer.leaderPassiveStacks = startResult.leaderState.passiveStacks;
-          nextPlayer.leaderWallAtTurnStart = nextPlayer.wall; // track for Hadrianus
-          newState = { ...newState, revealedTopCard: startResult.revealTopCard || null };
+      let candidateTurn = pNum === 1 ? 2 : 1;
+      let turnIncrements = 1;
+
+      // Loop to handle mutual skip turns (e.g. both players played Smlouva s Ďáblem)
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const candidateKey = candidateTurn === 1 ? 'player1' : 'player2';
+        const candidateSkips = (newSkipTurns as any)[candidateKey] || 0;
+
+        if (candidateSkips > 0) {
+          // This player's turn is skipped — they still get income
+          (newSkipTurns as any)[candidateKey] = candidateSkips - 1;
+          const skippedPlayer = applyIncome({ ...newState[candidateKey] });
+          newState = { ...newState, [candidateKey]: skippedPlayer, skipTurns: { ...newSkipTurns } };
+          turnIncrements++;
+          // Try the other player
+          candidateTurn = candidateTurn === 1 ? 2 : 1;
+
+          // Safety: if we've looped back and both are still skipping, just break
+          // (maximum 4 iterations covers worst case of 2 skips each)
+          if (turnIncrements > 5) break;
+        } else {
+          // This player can play — apply income and leader passives
+          let nextPlayer = applyIncome({ ...newState[candidateKey] });
+          const otherKey = candidateTurn === 1 ? 'player2' : 'player1';
+          if (newState.leadersEnabled && nextPlayer.leaderId) {
+            const nls = { leaderId: nextPlayer.leaderId, abilityUsed: nextPlayer.leaderAbilityUsed || false, passiveStacks: nextPlayer.leaderPassiveStacks || 0, wallAtTurnStart: nextPlayer.wall };
+            const startResult = applyTurnStartPassive(nextPlayer, newState[otherKey], nls);
+            nextPlayer = startResult.player;
+            nextPlayer.leaderPassiveStacks = startResult.leaderState.passiveStacks;
+            nextPlayer.leaderWallAtTurnStart = nextPlayer.wall;
+            newState = { ...newState, revealedTopCard: startResult.revealTopCard || null };
+          }
+          newState = { ...newState, [candidateKey]: nextPlayer, currentTurn: candidateTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + turnIncrements };
+          break;
         }
-        newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
       }
     }
 
