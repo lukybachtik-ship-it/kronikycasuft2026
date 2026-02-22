@@ -23,7 +23,10 @@ import { Leader, getLeaderById } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 
 export interface PendingAction {
-  type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard';
+  type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' |
+    'leader_choose_resource' | 'leader_choose_card' | 'leader_spy_discard_steal' |
+    'leader_choose_army_card' | 'leader_choose_from_revealed' | 'leader_auto_play' |
+    'leader_choose_from_discard';
   cards: Card[];
   count: number;
   description: string;
@@ -35,6 +38,8 @@ export interface PendingAction {
   paymentResource?: string;
   extraDamage?: number;
   cardId?: number;
+  resources?: string[];
+  leaderId?: number;
 }
 
 const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
@@ -836,18 +841,134 @@ const Index = () => {
     const ls = { leaderId: player.leaderId, abilityUsed: player.leaderAbilityUsed || false, passiveStacks: player.leaderPassiveStacks || 0, wallAtTurnStart: player.leaderWallAtTurnStart || 0 };
     const result = useLeaderAbility({ ...player }, { ...gs[opponentKey] }, ls);
 
-    if (result.needsInteraction) {
-      // For now, handle simple abilities directly; complex ones need pending action
-      // TODO: Add full interaction support for leader abilities
-      // For abilities without interaction, apply directly
-    }
-
-    const newState: GameState = {
+    // Create snapshot with ability marked as used
+    const snapshot: GameState = {
       ...gs,
       [playerKey]: { ...result.player, leaderAbilityUsed: result.leaderState.abilityUsed, leaderPassiveStacks: result.leaderState.passiveStacks },
       [opponentKey]: result.opponent,
     };
+
+    if (result.needsInteraction) {
+      const interaction = result.needsInteraction;
+      let pendingType: PendingAction['type'];
+
+      switch (interaction.type) {
+        case 'choose_resource':
+          pendingType = 'leader_choose_resource';
+          break;
+        case 'choose_army_card_discount':
+          pendingType = 'leader_choose_army_card';
+          break;
+        case 'spy_choose_discard_and_steal':
+          pendingType = 'leader_spy_discard_steal';
+          break;
+        case 'choose_card_from_hand':
+          pendingType = 'leader_choose_card';
+          break;
+        case 'choose_card_from_discard':
+          pendingType = 'leader_choose_from_discard';
+          break;
+        case 'choose_card_from_revealed':
+          // Check if it's Roger Bacon (auto-play) or Leonardo (pick)
+          if (player.leaderId === 11) {
+            pendingType = 'leader_auto_play';
+          } else {
+            pendingType = 'leader_choose_from_revealed';
+          }
+          break;
+        default:
+          pendingType = 'leader_choose_card';
+      }
+
+      setPendingAction({
+        type: pendingType,
+        cards: interaction.cards || [],
+        count: 1,
+        description: interaction.description,
+        playerKey,
+        opponentKey,
+        gameStateSnapshot: snapshot,
+        playAgain: false,
+        resources: interaction.resources,
+        leaderId: player.leaderId,
+      });
+      return;
+    }
+
+    // No interaction needed, apply directly
+    updateActiveGameState(snapshot);
+  };
+
+  // === LEADER ABILITY RESOLUTION HANDLERS ===
+  const handleLeaderResourceChoice = (resource: string) => {
+    if (!pendingAction || !pendingAction.leaderId) return;
+    const { playerKey, opponentKey, gameStateSnapshot, leaderId } = pendingAction;
+    const ls = { leaderId, abilityUsed: true, passiveStacks: gameStateSnapshot[playerKey].leaderPassiveStacks || 0, wallAtTurnStart: 0 };
+    const result = resolveAbilityInteraction(leaderId, gameStateSnapshot[playerKey], gameStateSnapshot[opponentKey], ls, { resource });
+    
+    const newState: GameState = {
+      ...gameStateSnapshot,
+      [playerKey]: { ...result.player, leaderAbilityUsed: true, leaderPassiveStacks: result.leaderState.passiveStacks },
+      [opponentKey]: result.opponent,
+    };
+    setPendingAction(null);
     updateActiveGameState(newState);
+  };
+
+  const handleLeaderCardChoice = (cardIndex: number) => {
+    if (!pendingAction || !pendingAction.leaderId) return;
+    const { playerKey, opponentKey, gameStateSnapshot, leaderId } = pendingAction;
+    const ls = { leaderId, abilityUsed: true, passiveStacks: gameStateSnapshot[playerKey].leaderPassiveStacks || 0, wallAtTurnStart: 0 };
+    const result = resolveAbilityInteraction(leaderId, gameStateSnapshot[playerKey], gameStateSnapshot[opponentKey], ls, { cardIndex });
+    
+    const newState: GameState = {
+      ...gameStateSnapshot,
+      [playerKey]: { ...result.player, leaderAbilityUsed: true, leaderPassiveStacks: result.leaderState.passiveStacks },
+      [opponentKey]: result.opponent,
+    };
+
+    // Handle auto-play cards (Caesar, Roger Bacon)
+    if (result.autoPlayCard) {
+      // Find the card in hand and play it
+      const handIdx = result.player.hand.findIndex(c => c.id === result.autoPlayCard!.id);
+      if (handIdx >= 0) {
+        setPendingAction(null);
+        // Apply the card effect with cost already paid
+        const cardResult = applyCardEffect(result.autoPlayCard, result.player, result.opponent, false, {});
+        const finalState: GameState = {
+          ...newState,
+          [playerKey]: { ...cardResult.player, leaderAbilityUsed: true },
+          [opponentKey]: cardResult.opponent,
+          lastPlayedCard: result.autoPlayCard,
+        };
+        updateActiveGameState(checkWinCondition(finalState));
+        return;
+      }
+    }
+
+    setPendingAction(null);
+    updateActiveGameState(newState);
+  };
+
+  const handleLeaderSpyChoice = (discardIdx: number, stealIdx: number) => {
+    if (!pendingAction || !pendingAction.leaderId) return;
+    const { playerKey, opponentKey, gameStateSnapshot, leaderId } = pendingAction;
+    const ls = { leaderId, abilityUsed: true, passiveStacks: gameStateSnapshot[playerKey].leaderPassiveStacks || 0, wallAtTurnStart: 0 };
+    const result = resolveAbilityInteraction(leaderId, gameStateSnapshot[playerKey], gameStateSnapshot[opponentKey], ls, { cardIndex: discardIdx, secondCardIndex: stealIdx });
+    
+    const newState: GameState = {
+      ...gameStateSnapshot,
+      [playerKey]: { ...result.player, leaderAbilityUsed: true, leaderPassiveStacks: result.leaderState.passiveStacks },
+      [opponentKey]: result.opponent,
+    };
+    setPendingAction(null);
+    updateActiveGameState(newState);
+  };
+
+  const handleLeaderAutoPlay = () => {
+    if (!pendingAction || !pendingAction.leaderId) return;
+    // Roger Bacon - auto-play the revealed card
+    handleLeaderCardChoice(0);
   };
 
   // === GAME SCREEN ===
@@ -865,6 +986,10 @@ const Index = () => {
         onPendingDiscard={handlePendingDiscard}
         onOptionalPayment={handleOptionalPayment}
         onUseLeaderAbility={activeGameState.leadersEnabled ? handleUseLeaderAbility : undefined}
+        onLeaderResourceChoice={handleLeaderResourceChoice}
+        onLeaderCardChoice={handleLeaderCardChoice}
+        onLeaderSpyChoice={handleLeaderSpyChoice}
+        onLeaderAutoPlay={handleLeaderAutoPlay}
       />
     );
   }

@@ -28,17 +28,28 @@ interface GameBoardProps {
   onPendingDiscard?: (selectedIndices: number[]) => void;
   onOptionalPayment?: (accepted: boolean) => void;
   onUseLeaderAbility?: () => void;
+  onLeaderResourceChoice?: (resource: string) => void;
+  onLeaderCardChoice?: (cardIndex: number) => void;
+  onLeaderSpyChoice?: (discardIdx: number, stealIdx: number) => void;
+  onLeaderAutoPlay?: () => void;
 }
 
-export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onUseLeaderAbility }: GameBoardProps) {
+export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onUseLeaderAbility, onLeaderResourceChoice, onLeaderCardChoice, onLeaderSpyChoice, onLeaderAutoPlay }: GameBoardProps) {
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
   const [viewingTrap, setViewingTrap] = useState<Card | null>(null);
   const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
+  const [selectedStealIndex, setSelectedStealIndex] = useState<number | null>(null);
   const isLandscape = useIsLandscape();
   const myLeader = me.leaderId ? getLeaderById(me.leaderId) : null;
   const oppLeader = opponent.leaderId ? getLeaderById(opponent.leaderId) : null;
+
+  const RESOURCE_LABELS: Record<string, string> = {
+    materials: '🧱 Suroviny',
+    faith: '✨ Víra',
+    army: '⚔️ Armáda',
+  };
 
   return (
     <div className="flex flex-col h-[100dvh] stone-texture overflow-y-auto overflow-x-hidden">
@@ -305,6 +316,163 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Leader ability: Choose resource */}
+      <Dialog open={!!pendingAction && pendingAction.type === 'leader_choose_resource'} onOpenChange={() => {}}>
+        <DialogContent className="max-w-sm" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">👑 {pendingAction?.description}</DialogTitle>
+            <DialogDescription>Vyber zdroj</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {pendingAction?.resources?.map((resource) => (
+              <Button
+                key={resource}
+                onClick={() => onLeaderResourceChoice?.(resource)}
+                variant="secondary"
+                className="w-full font-heading text-sm"
+              >
+                {RESOURCE_LABELS[resource] || resource}
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Leader ability: Choose card (army card discount, discard from hand, pick from discard) */}
+      <Dialog open={!!pendingAction && (pendingAction.type === 'leader_choose_army_card' || pendingAction.type === 'leader_choose_card' || pendingAction.type === 'leader_choose_from_discard' || pendingAction.type === 'leader_choose_from_revealed')} onOpenChange={() => {}}>
+        <DialogContent className="max-w-lg" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">👑 {pendingAction?.description}</DialogTitle>
+            <DialogDescription>Vyber kartu</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2 justify-center py-2 max-h-[50vh] overflow-y-auto">
+            {pendingAction?.cards.map((card, i) => (
+              <div
+                key={`leader-${card.id}-${i}`}
+                className={cn(
+                  'cursor-pointer transition-all touch-manipulation',
+                  selectedDiscardIndex === i ? 'ring-2 ring-primary scale-105' : 'opacity-70 hover:opacity-100'
+                )}
+                onClick={() => setSelectedDiscardIndex(i)}
+              >
+                <GameCard card={card} canPlay={true} isSmall />
+              </div>
+            ))}
+          </div>
+          {pendingAction?.cards.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-4">Žádné karty k výběru</p>
+          )}
+          <Button
+            disabled={selectedDiscardIndex === null && (pendingAction?.cards.length || 0) > 0}
+            onClick={() => {
+              if (selectedDiscardIndex !== null) {
+                onLeaderCardChoice?.(selectedDiscardIndex);
+                setSelectedDiscardIndex(null);
+              }
+            }}
+            className="w-full font-heading"
+          >
+            Potvrdit výběr
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Leader ability: Spy - discard 1 + steal 1 (Alexander VI) */}
+      <Dialog open={!!pendingAction && pendingAction.type === 'leader_spy_discard_steal'} onOpenChange={() => {}}>
+        <DialogContent className="max-w-lg" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">👑 {pendingAction?.description}</DialogTitle>
+            <DialogDescription>
+              {selectedDiscardIndex === null
+                ? '1/2: Vyber kartu k ZAHOZENÍ'
+                : selectedStealIndex === null
+                  ? '2/2: Vyber kartu k UKRADENÍ'
+                  : 'Potvrď výběr'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2 justify-center py-2">
+            {pendingAction?.cards.map((card, i) => {
+              const isDiscard = selectedDiscardIndex === i;
+              const isSteal = selectedStealIndex === i;
+              return (
+                <div
+                  key={`spy-${card.id}-${i}`}
+                  className={cn(
+                    'cursor-pointer transition-all touch-manipulation relative',
+                    isDiscard ? 'ring-2 ring-destructive scale-105' :
+                    isSteal ? 'ring-2 ring-primary scale-105' :
+                    'opacity-70 hover:opacity-100'
+                  )}
+                  onClick={() => {
+                    if (selectedDiscardIndex === null) {
+                      setSelectedDiscardIndex(i);
+                    } else if (selectedDiscardIndex === i) {
+                      setSelectedDiscardIndex(null); // deselect
+                    } else if (selectedStealIndex === null) {
+                      setSelectedStealIndex(i);
+                    } else if (selectedStealIndex === i) {
+                      setSelectedStealIndex(null); // deselect
+                    }
+                  }}
+                >
+                  <GameCard card={card} canPlay={true} isSmall />
+                  {isDiscard && (
+                    <div className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full w-4 h-4 flex items-center justify-center text-[8px] font-bold">✕</div>
+                  )}
+                  {isSteal && (
+                    <div className="absolute -top-1 -right-1 bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center text-[8px] font-bold">★</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex gap-2 text-[10px] text-muted-foreground justify-center">
+            <span className="text-destructive">✕ = Zahodit</span>
+            <span className="text-primary">★ = Ukrást</span>
+          </div>
+          <Button
+            disabled={selectedDiscardIndex === null || selectedStealIndex === null}
+            onClick={() => {
+              if (selectedDiscardIndex !== null && selectedStealIndex !== null) {
+                onLeaderSpyChoice?.(selectedDiscardIndex, selectedStealIndex);
+                setSelectedDiscardIndex(null);
+                setSelectedStealIndex(null);
+              }
+            }}
+            className="w-full font-heading"
+          >
+            Potvrdit
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Leader ability: Auto-play (Roger Bacon) */}
+      <Dialog open={!!pendingAction && pendingAction.type === 'leader_auto_play'} onOpenChange={() => {}}>
+        <DialogContent className="max-w-sm" onPointerDownOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle className="font-heading">👑 {pendingAction?.description}</DialogTitle>
+            <DialogDescription>Tato karta bude zahrána zdarma</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-center py-2">
+            {pendingAction?.cards[0] && <GameCard card={pendingAction.cards[0]} canPlay={false} />}
+          </div>
+          <Button
+            onClick={() => onLeaderAutoPlay?.()}
+            className="w-full font-heading"
+          >
+            🌟 Zahrát
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Revealed top card (Alexander VI passive) */}
+      {gameState.revealedTopCard && isMyTurn && myLeader?.id === 7 && (
+        <div className="fixed bottom-2 right-2 z-50 bg-background/90 border border-primary/30 rounded p-1.5 shadow-lg">
+          <p className="text-[8px] font-heading text-primary mb-0.5 text-center">👁 Vrchní karta soupeře</p>
+          <GameCard card={gameState.revealedTopCard} canPlay={false} isSmall />
+        </div>
+      )}
     </div>
   );
 }
