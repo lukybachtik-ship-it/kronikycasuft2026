@@ -485,33 +485,131 @@ export function shouldAIUseLeaderAbility(ai: PlayerState, opponent: PlayerState,
   const leader = getLeaderById(ai.leaderId);
   if (!leader) return false;
 
+  // Easy AI: 30% chance to even consider ability, and only in obvious situations
+  if (difficulty === 'easy' && Math.random() > 0.3) return false;
+
   const state = getAIState(ai, opponent);
+  const winning = isWinningPosition(opponent);
+  const totalResources = ai.materials + ai.faith + ai.army;
+  const opponentTotalResources = opponent.materials + opponent.faith + opponent.army;
 
   switch (leader.id) {
-    case 1: // Caesar - play army card with -12 discount: use when has expensive army card
-      return ai.hand.some(c => c.resourceType === 'army' && c.cost >= 8);
-    case 2: // Hadrianus - set wall to materialIncome×3: use when wall is low and income is high
-      return ai.materialIncome * 3 > ai.wall + 5;
-    case 3: // Scipio - reduce opponent income: use early-mid game
-      return state === 'stable' || state === 'dominant';
-    case 4: // Hermann - sacrifice 10 faith for +15 wall +5 tower: use when faith >= 10 and need defense
-      return ai.faith >= 10 && (state === 'critical' || state === 'threatened' || ai.wall < 5);
-    case 5: // Konrád - sacrifice all faith, attack wall (max 20): use when faith is high and opponent weak
-      return ai.faith >= 12 && (opponent.tower <= 15 || state === 'dominant');
-    case 6: // Hedvika - heal tower by faithIncome×3: use when tower is low
-      return ai.tower <= 12 && ai.faithIncome >= 3;
-    case 7: // Alexander VI - spy & steal: use mid-game
-      return opponent.hand.length > 0 && (state === 'stable' || state === 'dominant');
-    case 8: // Cesare - steal 8 mat + 8 faith, opponent discards: use when opponent has resources
-      return (opponent.materials >= 5 || opponent.faith >= 5) && state !== 'critical';
-    case 9: // Kateřina - copy income from opponent discard: use when opponent has income cards in discard
-      return opponent.discard.some(c => c.effectType === 'income');
-    case 10: // Leonardo - reveal top 5, pick 1: use anytime
-      return ai.deck.length >= 5;
-    case 11: // Roger Bacon - play top card free: use when stable/dominant
-      return ai.deck.length > 0 && state !== 'critical';
-    case 12: // Hildegarda - incomes below 3 → set to 3: use early when incomes are low
-      return ai.materialIncome < 3 || ai.faithIncome < 3 || ai.armyIncome < 3;
+    case 1: { // Caesar - play army card with -12 discount
+      const armyCards = ai.hand.filter(c => c.resourceType === 'army');
+      if (armyCards.length === 0) return false;
+      const bestArmyCost = Math.max(...armyCards.map(c => c.cost));
+      // Easy: only if very expensive card and can't afford it normally
+      if (difficulty === 'easy') return bestArmyCost >= 12 && ai.army < bestArmyCost;
+      // Medium: use when has a good army card worth discounting
+      if (difficulty === 'medium') return bestArmyCost >= 8 && (ai.army < bestArmyCost || winning);
+      // Hard: maximize value - use with highest cost card, or when it enables a kill
+      const bestArmyCard = armyCards.sort((a, b) => b.cost - a.cost)[0];
+      const dmg = estimateCardDamage(bestArmyCard, ai, opponent);
+      if (dmg >= opponent.tower) return true; // enables lethal
+      return bestArmyCost >= 10 || (bestArmyCost >= 6 && state === 'threatened');
+    }
+
+    case 2: { // Hadrianus - set wall to materialIncome×3
+      const newWall = ai.materialIncome * 3;
+      if (difficulty === 'easy') return newWall > ai.wall + 10;
+      if (difficulty === 'medium') return newWall > ai.wall + 5;
+      // Hard: use when it provides significant wall AND state benefits from it
+      return newWall > ai.wall + 3 && (state === 'threatened' || state === 'critical' || newWall >= 15);
+    }
+
+    case 3: { // Scipio - reduce opponent income by 1
+      // Easy: use randomly when stable
+      if (difficulty === 'easy') return state === 'dominant';
+      // Medium: use when stable/dominant and opponent has good income
+      if (difficulty === 'medium') {
+        const maxOppIncome = Math.max(opponent.materialIncome, opponent.faithIncome, opponent.armyIncome);
+        return maxOppIncome >= 3 && (state === 'stable' || state === 'dominant');
+      }
+      // Hard: use early to maximize long-term impact, target opponent's key income
+      const maxOppIncome = Math.max(opponent.materialIncome, opponent.faithIncome, opponent.armyIncome);
+      return maxOppIncome >= 3 || (state !== 'critical' && opponent.tower >= 15);
+    }
+
+    case 4: { // Hermann - sacrifice 10 faith → +15 wall +5 tower
+      if (ai.faith < 10) return false;
+      if (difficulty === 'easy') return state === 'critical' && ai.faith >= 12;
+      if (difficulty === 'medium') return state === 'critical' || (state === 'threatened' && ai.wall < 5);
+      // Hard: also use preemptively when wall is low or to push tower toward 50
+      return state === 'critical' || state === 'threatened' || ai.wall < 5 || (ai.tower >= 40 && ai.tower + 5 >= 50);
+    }
+
+    case 5: { // Konrád - sacrifice all faith, attack wall (max 20)
+      const dmg = Math.min(ai.faith, 20);
+      if (dmg < 5) return false;
+      if (difficulty === 'easy') return dmg >= 15 && opponent.wall <= 5;
+      if (difficulty === 'medium') return dmg >= 10 && (opponent.tower <= 15 || state === 'dominant');
+      // Hard: calculate if the wall damage + overflow kills or puts opponent in critical
+      const overflow = Math.max(0, dmg - opponent.wall);
+      const effectiveTowerDmg = overflow;
+      if (opponent.tower - effectiveTowerDmg <= 0) return true; // lethal!
+      return dmg >= 8 && (winning || state === 'dominant' || opponent.wall >= 10);
+    }
+
+    case 6: { // Hedvika - heal tower by faithIncome×3
+      const heal = ai.faithIncome * 3;
+      if (difficulty === 'easy') return ai.tower <= 8 && heal >= 6;
+      if (difficulty === 'medium') return ai.tower <= 12 && heal >= 4;
+      // Hard: use optimally - when heal value is high relative to missing HP
+      const missingHp = 50 - ai.tower;
+      return (ai.tower <= 15 && heal >= 3) || (heal >= missingHp * 0.5 && ai.tower < 30);
+    }
+
+    case 7: { // Alexander VI - spy & steal
+      if (opponent.hand.length < 2) return false;
+      if (difficulty === 'easy') return state === 'dominant' && opponent.hand.length >= 4;
+      if (difficulty === 'medium') return state === 'stable' || state === 'dominant';
+      // Hard: almost always use it, except in critical (need to defend first)
+      return state !== 'critical';
+    }
+
+    case 8: { // Cesare Borgia - steal 8 mat + 8 faith, opponent discards 1
+      const stealValue = Math.min(opponent.materials, 8) + Math.min(opponent.faith, 8);
+      if (difficulty === 'easy') return stealValue >= 12 && state !== 'critical';
+      if (difficulty === 'medium') return stealValue >= 8 && state !== 'critical';
+      // Hard: use when it cripples opponent or when we're in good position
+      return stealValue >= 5 || (state === 'dominant' && opponent.hand.length >= 3);
+    }
+
+    case 9: { // Kateřina - copy income from opponent discard
+      const incomeCards = opponent.discard.filter(c => c.effectType === 'income');
+      if (incomeCards.length === 0) return false;
+      const bestValue = Math.max(...incomeCards.map(c => c.effectValue));
+      if (difficulty === 'easy') return bestValue >= 3;
+      if (difficulty === 'medium') return bestValue >= 2;
+      // Hard: use even for +1 if it's early, or wait for better card in discard
+      return bestValue >= 1 && (bestValue >= 2 || opponent.discard.length >= 8);
+    }
+
+    case 10: { // Leonardo - reveal top 5, pick 1
+      if (ai.deck.length < 3) return false;
+      if (difficulty === 'easy') return ai.deck.length >= 8;
+      if (difficulty === 'medium') return ai.deck.length >= 5;
+      // Hard: use when we need a specific card type (e.g., attack when winning, heal when threatened)
+      return ai.deck.length >= 3;
+    }
+
+    case 11: { // Roger Bacon - play top card free
+      if (ai.deck.length === 0) return false;
+      if (difficulty === 'easy') return state === 'stable' || state === 'dominant';
+      if (difficulty === 'medium') return state !== 'critical';
+      // Hard: almost always beneficial (free card), except when we absolutely need a specific play
+      return true;
+    }
+
+    case 12: { // Hildegarda - all incomes below 3 → set to 3
+      const lowIncomes = [ai.materialIncome, ai.faithIncome, ai.armyIncome].filter(i => i < 3).length;
+      if (lowIncomes === 0) return false;
+      if (difficulty === 'easy') return lowIncomes >= 2;
+      if (difficulty === 'medium') return lowIncomes >= 1;
+      // Hard: use early for maximum benefit, even with just 1 low income
+      return true;
+    }
+
     default:
       return false;
   }
@@ -547,22 +645,49 @@ export function resolveAILeaderAbility(
 
   switch (interaction.type) {
     case 'choose_army_card_discount': { // Caesar
-      const armyCards = p.hand.filter(c => c.resourceType === 'army');
+      const armyCards = p.hand
+        .map((c, idx) => ({ card: c, idx }))
+        .filter(x => x.card.resourceType === 'army');
       if (armyCards.length > 0) {
-        // Pick highest cost army card
-        armyCards.sort((a, b) => b.cost - a.cost);
-        const chosenIdx = p.hand.findIndex(c => c.id === armyCards[0].id);
-        const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: chosenIdx });
-        return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent, autoPlayCard: resolved.autoPlayCard };
+        if (difficulty === 'hard') {
+          // Hard: pick card that maximizes damage or has best score
+          const scored = armyCards.map(x => ({
+            ...x,
+            score: estimateCardDamage(x.card, p, o) + calculateCardScore(x.card, p, o, difficulty, p.lastFactionPlayed, p.comboCounter),
+          }));
+          scored.sort((a, b) => b.score - a.score);
+          const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: scored[0].idx });
+          return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent, autoPlayCard: resolved.autoPlayCard };
+        } else {
+          // Easy/Medium: pick highest cost army card
+          armyCards.sort((a, b) => b.card.cost - a.card.cost);
+          const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { cardIndex: armyCards[0].idx });
+          return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent, autoPlayCard: resolved.autoPlayCard };
+        }
       }
       break;
     }
     case 'choose_resource': { // Scipio
-      // Reduce opponent's highest income
       let resource = 'materials';
-      let maxIncome = o.materialIncome;
-      if (o.faithIncome > maxIncome) { maxIncome = o.faithIncome; resource = 'faith'; }
-      if (o.armyIncome > maxIncome) { resource = 'army'; }
+      if (difficulty === 'hard') {
+        // Hard: target the resource type the opponent relies on most (based on their hand)
+        const oppHandByResource = { materials: 0, faith: 0, army: 0 };
+        o.hand.forEach(c => { oppHandByResource[c.resourceType]++; });
+        // Weight by income AND hand composition
+        const matScore = o.materialIncome * 2 + oppHandByResource.materials;
+        const faithScore = o.faithIncome * 2 + oppHandByResource.faith;
+        const armyScore = o.armyIncome * 2 + oppHandByResource.army;
+        if (faithScore >= matScore && faithScore >= armyScore && o.faithIncome > 1) resource = 'faith';
+        else if (armyScore >= matScore && armyScore >= faithScore && o.armyIncome > 1) resource = 'army';
+        else if (o.materialIncome > 1) resource = 'materials';
+        else if (o.faithIncome > 1) resource = 'faith';
+        else resource = 'army';
+      } else {
+        // Easy/Medium: reduce opponent's highest income
+        let maxIncome = o.materialIncome;
+        if (o.faithIncome > maxIncome) { maxIncome = o.faithIncome; resource = 'faith'; }
+        if (o.armyIncome > maxIncome) { resource = 'army'; }
+      }
       const resolved = resolveAbilityInteraction(ai.leaderId!, p, o, result.leaderState, { resource });
       return { player: { ...resolved.player, leaderAbilityUsed: true }, opponent: resolved.opponent };
     }
