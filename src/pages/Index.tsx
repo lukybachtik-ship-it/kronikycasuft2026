@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FactionSelect } from '@/components/game/FactionSelect';
 import { LeaderSelect } from '@/components/game/LeaderSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
+import { CardListDialog } from '@/components/game/CardListDialog';
 import { FactionWins } from '@/components/game/FactionWins';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
@@ -52,6 +53,7 @@ const Index = () => {
   const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [cardListOpen, setCardListOpen] = useState(false);
 
   // Singleplayer state
   const [singleplayerMode, setSingleplayerMode] = useState(false);
@@ -1308,7 +1310,7 @@ const Index = () => {
           Online karetní hra pro 2 hráče • {ALL_CARDS.length} karet • 4 frakce
         </p>
 
-        <div className="mt-4">
+        <div className="mt-4 space-y-1">
           <Button
             variant="ghost"
             onClick={() => setTutorialOpen(true)}
@@ -1316,12 +1318,20 @@ const Index = () => {
           >
             📖 Jak hrát? (Průvodce pro nové hráče)
           </Button>
+          <Button
+            variant="ghost"
+            onClick={() => setCardListOpen(true)}
+            className="font-heading text-sm text-muted-foreground hover:text-foreground w-full"
+          >
+            📜 Seznam všech karet
+          </Button>
         </div>
 
         <FactionWins />
       </motion.div>
 
       <TutorialDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
+      <CardListDialog open={cardListOpen} onClose={() => setCardListOpen(false)} />
     </div>
   );
 };

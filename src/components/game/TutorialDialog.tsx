@@ -372,6 +372,52 @@ const steps = [
       </div>
     ),
   },
+  {
+    id: 'reactions',
+    title: '🪤 Reakce (pasti)',
+    content: (
+      <div className="space-y-3">
+        <p className="text-foreground/80 text-sm">Reakce jsou speciální karty se značkou 🪤. Můžeš je použít <strong>dvěma způsoby</strong>:</p>
+        <div className="space-y-2">
+          <div className="flex items-start gap-3 bg-amber-950/30 border border-amber-800/40 rounded p-3">
+            <span className="text-xl shrink-0">🪤</span>
+            <div>
+              <p className="font-heading text-sm text-amber-400">Zahrát jako past</p>
+              <p className="text-xs text-muted-foreground">Klikni na tlačítko „Nastražit past" — karta se položí <strong>lícem dolů</strong> a čeká na splnění podmínky. Když soupeř podmínku splní, past se <strong>automaticky aktivuje</strong>.</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3 bg-blue-950/30 border border-blue-800/40 rounded p-3">
+            <span className="text-xl shrink-0">🃏</span>
+            <div>
+              <p className="font-heading text-sm text-blue-400">Zahrát normálně</p>
+              <p className="text-xs text-muted-foreground">Můžeš ji zahrát jako běžnou kartu kliknutím — efekt se aplikuje <strong>okamžitě</strong>.</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-background/30 border border-border/40 rounded p-2 mt-2">
+          <p className="font-heading text-xs text-foreground mb-1.5">Příklady reakcí:</p>
+          <div className="space-y-1.5 text-[11px] text-muted-foreground">
+            <div className="flex items-start gap-2">
+              <span className="shrink-0">🪤</span>
+              <span><strong className="text-amber-400">Zvedací most</strong> — Soupeř útočí → Útok jde do Zdi + Zeď +10</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="shrink-0">🪤</span>
+              <span><strong className="text-amber-400">Vlčí jáma</strong> — Soupeř útočí Armádou → Zruší útok a způsobí 3 DMG zpět</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="shrink-0">🪤</span>
+              <span><strong className="text-amber-400">Nastavené zrcadlo</strong> — Soupeř použije kartu Víry → Efekt se odrazí zpět na něj</span>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-start gap-2 bg-background/30 rounded p-2">
+          <span className="text-sm shrink-0">👁️</span>
+          <p className="text-xs text-muted-foreground">Své nastražené pasti si můžeš kdykoliv prohlédnout kliknutím na indikátor pastí ve hře.</p>
+        </div>
+      </div>
+    ),
+  },
 ];
 
 export function TutorialDialog({ open, onClose }: TutorialDialogProps) {
