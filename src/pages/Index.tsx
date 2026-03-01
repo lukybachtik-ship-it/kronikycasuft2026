@@ -219,9 +219,11 @@ const Index = () => {
 
       switch (reaction.id) {
         case 601:
-          shouldTrigger = playedCard.effectType === 'attack' && (playedCard.target === 'Věž' || playedCard.specialRule.toLowerCase().includes('ignoruje zeď'));
+          // Triggers on ANY attack that could damage the tower (direct or overflow)
+          shouldTrigger = playedCard.effectType === 'attack';
           if (shouldTrigger) {
             o.wall += 10;
+            // Force attack to go through wall (not bypass it)
             (playedCard as any)._redirectToWall = true;
           }
           break;
@@ -517,6 +519,7 @@ const Index = () => {
       cannotAttackTower: !!(gs.cannotAttackTower as any)?.[playerKey],
       towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.[opponentKey],
       preCostArmy,
+      redirectToWall: !!(card as any)._redirectToWall,
     };
 
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
