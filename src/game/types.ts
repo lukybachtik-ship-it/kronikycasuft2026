@@ -56,6 +56,7 @@ export interface GameState {
   cannotAttackTower?: { player1: boolean; player2: boolean };
   playLog?: Array<{ turn: number; playerName: string; cardName: string; cardId: number }>;
   leadersEnabled?: boolean;
+  factionsEnabled?: boolean;
   revealedTopCard?: Card | null; // Alexander VI passive
 }
 
