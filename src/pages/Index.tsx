@@ -126,6 +126,16 @@ const Index = () => {
     mp.updateGameState(updatedState);
   }, [mp.status, mp.gameState?.turnNumber, leadersEnabled, selectedLeader, singleplayerMode]);
 
+  // Auto-start basic game (no factions) in multiplayer when both players are in the room
+  useEffect(() => {
+    if (factionsEnabled) return;
+    if (singleplayerMode) return;
+    if (mp.status !== 'faction_select') return;
+    if (mp.playerNumber !== 1) return;
+    // Host starts the basic game immediately
+    mp.startBasicGame();
+  }, [mp.status, mp.playerNumber, factionsEnabled, singleplayerMode]);
+
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
     mp.createRoom(playerName);
