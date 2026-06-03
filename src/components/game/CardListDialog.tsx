@@ -46,11 +46,27 @@ const FACTION_BORDER: Record<string, string> = {
 };
 
 export function CardListDialog({ open, onClose }: CardListDialogProps) {
+  const { factionsEnabled } = useFeatureFlags();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
 
+  // In basic mode (no factions), restrict pool to neutral + neutral reactions only
+  const visibleFilters = useMemo(
+    () => factionsEnabled
+      ? FACTION_FILTERS
+      : FACTION_FILTERS.filter(f => f.value === 'all' || f.value === 'neutral' || f.value === 'reaction'),
+    [factionsEnabled],
+  );
+
+  const basePool = useMemo(
+    () => factionsEnabled
+      ? ALL_CARDS
+      : ALL_CARDS.filter(c => c.faction === 'neutral' || (c.isReaction && c.faction === 'neutral')),
+    [factionsEnabled],
+  );
+
   const filteredCards = useMemo(() => {
-    let cards = [...ALL_CARDS];
+    let cards = [...basePool];
 
     if (filter === 'reaction') {
       cards = cards.filter(c => c.isReaction);
@@ -68,7 +84,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
     }
 
     return cards.sort((a, b) => a.cost - b.cost);
-  }, [filter, search]);
+  }, [filter, search, basePool]);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
