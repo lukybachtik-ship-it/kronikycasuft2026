@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ALL_CARDS } from '@/game/cards';
+import { Download } from 'lucide-react';
 import { FactionIcon } from './FactionIcon';
 import type { Faction } from '@/game/types';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
@@ -86,6 +87,18 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
     return cards.sort((a, b) => a.cost - b.cost);
   }, [filter, search, basePool]);
 
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(ALL_CARDS, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kroniky-cards-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
@@ -95,13 +108,25 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
           </DialogTitle>
         </DialogHeader>
 
-        {/* Search */}
-        <Input
-          placeholder="Hledat kartu..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="bg-background/50 border-border font-body text-sm"
-        />
+        {/* Search + Export */}
+        <div className="flex gap-2">
+          <Input
+            placeholder="Hledat kartu..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="bg-background/50 border-border font-body text-sm flex-1"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            className="font-heading text-xs shrink-0"
+            title="Stáhnout všechny karty jako JSON"
+          >
+            <Download className="h-3.5 w-3.5 mr-1" />
+            Export JSON
+          </Button>
+        </div>
 
         {/* Faction filter */}
         <div className="flex flex-wrap gap-1.5">
