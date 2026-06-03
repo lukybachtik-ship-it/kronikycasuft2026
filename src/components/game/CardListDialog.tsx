@@ -176,7 +176,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
 
         <div className="pt-2 border-t border-border/40">
           <p className="text-xs text-muted-foreground text-center">
-            Zobrazeno {filteredCards.length} z {ALL_CARDS.length} karet
+            Zobrazeno {filteredCards.length} z {basePool.length} karet
           </p>
         </div>
       </DialogContent>
