@@ -1141,7 +1141,7 @@ const Index = () => {
   }
 
   // === FACTION SELECT (singleplayer or multiplayer) ===
-  if (showFactionSelect || mp.status === 'faction_select') {
+  if (factionsEnabled && (showFactionSelect || mp.status === 'faction_select')) {
     return (
       <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
         <motion.div
