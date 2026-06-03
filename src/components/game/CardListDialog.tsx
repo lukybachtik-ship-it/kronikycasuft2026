@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { ALL_CARDS } from '@/game/cards';
+import { Download } from 'lucide-react';
 import { FactionIcon } from './FactionIcon';
 import type { Faction } from '@/game/types';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
