@@ -1356,7 +1356,7 @@ const Index = () => {
           </Button>
         </div>
 
-        <FactionWins />
+        {factionsEnabled && <FactionWins />}
       </motion.div>
 
       <TutorialDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
