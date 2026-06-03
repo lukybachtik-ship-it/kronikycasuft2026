@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { ALL_CARDS } from '@/game/cards';
 import { FactionIcon } from './FactionIcon';
 import type { Faction } from '@/game/types';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 interface CardListDialogProps {
   open: boolean;
@@ -45,11 +46,27 @@ const FACTION_BORDER: Record<string, string> = {
 };
 
 export function CardListDialog({ open, onClose }: CardListDialogProps) {
+  const { factionsEnabled } = useFeatureFlags();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
 
+  // In basic mode (no factions), restrict pool to neutral + neutral reactions only
+  const visibleFilters = useMemo(
+    () => factionsEnabled
+      ? FACTION_FILTERS
+      : FACTION_FILTERS.filter(f => f.value === 'all' || f.value === 'neutral' || f.value === 'reaction'),
+    [factionsEnabled],
+  );
+
+  const basePool = useMemo(
+    () => factionsEnabled
+      ? ALL_CARDS
+      : ALL_CARDS.filter(c => c.faction === 'neutral'),
+    [factionsEnabled],
+  );
+
   const filteredCards = useMemo(() => {
-    let cards = [...ALL_CARDS];
+    let cards = [...basePool];
 
     if (filter === 'reaction') {
       cards = cards.filter(c => c.isReaction);
@@ -67,14 +84,14 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
     }
 
     return cards.sort((a, b) => a.cost - b.cost);
-  }, [filter, search]);
+  }, [filter, search, basePool]);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg text-primary">
-            📜 Seznam všech karet ({ALL_CARDS.length})
+            📜 Seznam všech karet ({basePool.length})
           </DialogTitle>
         </DialogHeader>
 
@@ -88,7 +105,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
 
         {/* Faction filter */}
         <div className="flex flex-wrap gap-1.5">
-          {FACTION_FILTERS.map(f => (
+          {visibleFilters.map(f => (
             <Button
               key={f.value}
               variant={filter === f.value ? 'default' : 'outline'}
@@ -159,7 +176,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
 
         <div className="pt-2 border-t border-border/40">
           <p className="text-xs text-muted-foreground text-center">
-            Zobrazeno {filteredCards.length} z {ALL_CARDS.length} karet
+            Zobrazeno {filteredCards.length} z {basePool.length} karet
           </p>
         </div>
       </DialogContent>

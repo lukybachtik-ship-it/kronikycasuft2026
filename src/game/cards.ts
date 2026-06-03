@@ -172,6 +172,14 @@ export function getCardsForFaction(faction: Faction): Card[] {
   return [...factionCards, ...neutralCards, ...factionReactions];
 }
 
+// Basic mode (no factions): only neutral cards + neutral reactions
+export function getNeutralOnlyDeck(): Card[] {
+  const neutralCards = ALL_CARDS.filter(c => c.faction === 'neutral' && !c.isReaction);
+  const neutralReactions = ALL_CARDS.filter(c => c.isReaction && c.faction === 'neutral');
+  // Duplicate to ensure deck has enough cards
+  return [...neutralCards, ...neutralCards, ...neutralCards, ...neutralReactions];
+}
+
 export function shuffleDeck(cards: Card[]): Card[] {
   const shuffled = [...cards];
   for (let i = shuffled.length - 1; i > 0; i--) {

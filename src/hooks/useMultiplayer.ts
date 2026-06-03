@@ -17,6 +17,7 @@ interface UseMultiplayerReturn {
   createRoom: (playerName: string) => Promise<void>;
   joinRoom: (playerName: string, code: string) => Promise<void>;
   selectFaction: (faction: Faction) => Promise<void>;
+  startBasicGame: () => Promise<void>;
   updateGameState: (state: GameState) => Promise<void>;
 }
 
@@ -255,6 +256,39 @@ export function useMultiplayer(): UseMultiplayerReturn {
     }
   }, [roomId]);
 
+  // Basic mode (no factions): host starts game directly with neutral-only deck
+  const startBasicGame = useCallback(async () => {
+    if (!roomId || playerNumber !== 1) return;
+    const { data: room } = await supabase
+      .from('game_rooms')
+      .select()
+      .eq('id', roomId)
+      .single();
+    if (!room?.player2_name) return;
+
+    const state = createGameState(
+      roomCode,
+      room.player1_name,
+      'romans' as Faction,
+      room.player2_name,
+      'romans' as Faction,
+      false,
+    );
+    const withPhase = { ...state, phase: 'action' as const };
+
+    await supabase
+      .from('game_states')
+      .upsert({ room_id: roomId, state: withPhase as any });
+    await supabase
+      .from('game_rooms')
+      .update({ status: 'playing', player1_faction: 'romans', player2_faction: 'romans' })
+      .eq('id', roomId);
+
+    setGameState(withPhase);
+    setOpponentFaction('romans' as Faction);
+    setStatus('playing');
+  }, [roomId, playerNumber, roomCode]);
+
   return {
     status,
     roomCode,
@@ -267,6 +301,7 @@ export function useMultiplayer(): UseMultiplayerReturn {
     createRoom,
     joinRoom,
     selectFaction,
+    startBasicGame,
     updateGameState,
   };
 }

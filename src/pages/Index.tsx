@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase';
 import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, shouldAIUseLeaderAbility, resolveAILeaderAbility, AIDifficulty } from '@/game/aiOpponent';
 import { Leader, getLeaderById, getLeadersForFaction } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' | 'spy_view' |
@@ -71,6 +72,12 @@ const Index = () => {
   const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
 
   const mp = useMultiplayer();
+  const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
+
+  // If admin disables leaders mid-session, force-off
+  useEffect(() => {
+    if (!leadersFlagEnabled && leadersEnabled) setLeadersEnabled(false);
+  }, [leadersFlagEnabled, leadersEnabled]);
 
   const showEffect = useCallback((type: EffectType, target: 'player' | 'opponent') => {
     setEffectAnim({ type, target });
@@ -118,6 +125,16 @@ const Index = () => {
     };
     mp.updateGameState(updatedState);
   }, [mp.status, mp.gameState?.turnNumber, leadersEnabled, selectedLeader, singleplayerMode]);
+
+  // Auto-start basic game (no factions) in multiplayer when both players are in the room
+  useEffect(() => {
+    if (factionsEnabled) return;
+    if (singleplayerMode) return;
+    if (mp.status !== 'faction_select') return;
+    if (mp.playerNumber !== 1) return;
+    // Host starts the basic game immediately
+    mp.startBasicGame();
+  }, [mp.status, mp.playerNumber, factionsEnabled, singleplayerMode]);
 
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
@@ -200,7 +217,14 @@ const Index = () => {
   const handleSelectDifficulty = (diff: AIDifficulty) => {
     setAiDifficulty(diff);
     setShowDifficultySelect(false);
-    setShowFactionSelect(true);
+    if (!factionsEnabled) {
+      // Basic mode – start immediately with neutral-only deck
+      const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
+      const state = createGameState('AI', playerName, 'romans', aiName, 'romans', false);
+      setLocalGameState({ ...state, phase: 'action' as const });
+    } else {
+      setShowFactionSelect(true);
+    }
   };
 
   // Check BEFORE-effect reactions
@@ -1116,8 +1140,20 @@ const Index = () => {
     );
   }
 
+  // === BASIC MODE: waiting for host to start game (guest only) ===
+  if (!factionsEnabled && !singleplayerMode && mp.status === 'faction_select') {
+    return (
+      <div className="min-h-screen stone-texture flex items-center justify-center p-6">
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="card-gothic rounded p-8 max-w-md w-full text-center">
+          <h2 className="font-medieval text-3xl text-primary text-glow mb-4">Hra začíná...</h2>
+          <motion.div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
+        </motion.div>
+      </div>
+    );
+  }
+
   // === FACTION SELECT (singleplayer or multiplayer) ===
-  if (showFactionSelect || mp.status === 'faction_select') {
+  if (factionsEnabled && (showFactionSelect || mp.status === 'faction_select')) {
     return (
       <div className="min-h-screen stone-texture flex flex-col items-center justify-center p-6">
         <motion.div
@@ -1267,17 +1303,19 @@ const Index = () => {
             🤖 Hrát proti AI
           </Button>
 
-          {/* Leaders mode checkbox */}
-          <div className="flex items-center justify-center gap-2">
-            <Checkbox
-              id="leaders-mode"
-              checked={leadersEnabled}
-              onCheckedChange={(checked) => setLeadersEnabled(!!checked)}
-            />
-            <label htmlFor="leaders-mode" className="text-sm font-heading text-foreground/80 cursor-pointer">
-              👑 Hra s vůdci
-            </label>
-          </div>
+          {/* Leaders mode checkbox – only if both flags are on */}
+          {leadersFlagEnabled && factionsEnabled && (
+            <div className="flex items-center justify-center gap-2">
+              <Checkbox
+                id="leaders-mode"
+                checked={leadersEnabled}
+                onCheckedChange={(checked) => setLeadersEnabled(!!checked)}
+              />
+              <label htmlFor="leaders-mode" className="text-sm font-heading text-foreground/80 cursor-pointer">
+                👑 Hra s vůdci
+              </label>
+            </div>
+          )}
 
           <Button
             onClick={handleCreateRoom}
@@ -1307,8 +1345,11 @@ const Index = () => {
         </div>
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
-          Online karetní hra pro 2 hráče • {ALL_CARDS.length} karet • 4 frakce
+          {factionsEnabled
+            ? `Online karetní hra pro 2 hráče • ${ALL_CARDS.length} karet • 4 frakce`
+            : `Online karetní hra pro 2 hráče • klasický režim`}
         </p>
+
 
         <div className="mt-4 space-y-1">
           <Button
@@ -1327,7 +1368,7 @@ const Index = () => {
           </Button>
         </div>
 
-        <FactionWins />
+        {factionsEnabled && <FactionWins />}
       </motion.div>
 
       <TutorialDialog open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
