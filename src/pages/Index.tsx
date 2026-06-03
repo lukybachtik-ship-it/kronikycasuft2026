@@ -1140,6 +1140,18 @@ const Index = () => {
     );
   }
 
+  // === BASIC MODE: waiting for host to start game (guest only) ===
+  if (!factionsEnabled && !singleplayerMode && mp.status === 'faction_select') {
+    return (
+      <div className="min-h-screen stone-texture flex items-center justify-center p-6">
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="card-gothic rounded p-8 max-w-md w-full text-center">
+          <h2 className="font-medieval text-3xl text-primary text-glow mb-4">Hra začíná...</h2>
+          <motion.div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto" animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }} />
+        </motion.div>
+      </div>
+    );
+  }
+
   // === FACTION SELECT (singleplayer or multiplayer) ===
   if (factionsEnabled && (showFactionSelect || mp.status === 'faction_select')) {
     return (
