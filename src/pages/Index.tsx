@@ -1291,17 +1291,19 @@ const Index = () => {
             🤖 Hrát proti AI
           </Button>
 
-          {/* Leaders mode checkbox */}
-          <div className="flex items-center justify-center gap-2">
-            <Checkbox
-              id="leaders-mode"
-              checked={leadersEnabled}
-              onCheckedChange={(checked) => setLeadersEnabled(!!checked)}
-            />
-            <label htmlFor="leaders-mode" className="text-sm font-heading text-foreground/80 cursor-pointer">
-              👑 Hra s vůdci
-            </label>
-          </div>
+          {/* Leaders mode checkbox – only if both flags are on */}
+          {leadersFlagEnabled && factionsEnabled && (
+            <div className="flex items-center justify-center gap-2">
+              <Checkbox
+                id="leaders-mode"
+                checked={leadersEnabled}
+                onCheckedChange={(checked) => setLeadersEnabled(!!checked)}
+              />
+              <label htmlFor="leaders-mode" className="text-sm font-heading text-foreground/80 cursor-pointer">
+                👑 Hra s vůdci
+              </label>
+            </div>
+          )}
 
           <Button
             onClick={handleCreateRoom}
@@ -1331,8 +1333,11 @@ const Index = () => {
         </div>
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
-          Online karetní hra pro 2 hráče • {ALL_CARDS.length} karet • 4 frakce
+          {factionsEnabled
+            ? `Online karetní hra pro 2 hráče • ${ALL_CARDS.length} karet • 4 frakce`
+            : `Online karetní hra pro 2 hráče • klasický režim`}
         </p>
+
 
         <div className="mt-4 space-y-1">
           <Button
