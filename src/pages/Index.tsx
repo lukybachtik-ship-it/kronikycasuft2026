@@ -207,7 +207,14 @@ const Index = () => {
   const handleSelectDifficulty = (diff: AIDifficulty) => {
     setAiDifficulty(diff);
     setShowDifficultySelect(false);
-    setShowFactionSelect(true);
+    if (!factionsEnabled) {
+      // Basic mode – start immediately with neutral-only deck
+      const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
+      const state = createGameState('AI', playerName, 'romans', aiName, 'romans', false);
+      setLocalGameState({ ...state, phase: 'action' as const });
+    } else {
+      setShowFactionSelect(true);
+    }
   };
 
   // Check BEFORE-effect reactions
