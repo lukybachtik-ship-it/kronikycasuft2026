@@ -105,7 +105,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
 
         {/* Faction filter */}
         <div className="flex flex-wrap gap-1.5">
-          {FACTION_FILTERS.map(f => (
+          {visibleFilters.map(f => (
             <Button
               key={f.value}
               variant={filter === f.value ? 'default' : 'outline'}
