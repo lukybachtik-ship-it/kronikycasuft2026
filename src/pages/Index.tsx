@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase';
 import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptionalPayment, shouldAIUseLeaderAbility, resolveAILeaderAbility, AIDifficulty } from '@/game/aiOpponent';
 import { Leader, getLeaderById, getLeadersForFaction } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' | 'spy_view' |
@@ -71,6 +72,12 @@ const Index = () => {
   const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
 
   const mp = useMultiplayer();
+  const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
+
+  // If admin disables leaders mid-session, force-off
+  useEffect(() => {
+    if (!leadersFlagEnabled && leadersEnabled) setLeadersEnabled(false);
+  }, [leadersFlagEnabled, leadersEnabled]);
 
   const showEffect = useCallback((type: EffectType, target: 'player' | 'opponent') => {
     setEffectAnim({ type, target });
