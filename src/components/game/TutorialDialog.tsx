@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { FactionIcon } from './FactionIcon';
 import { Faction } from '@/game/types';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 interface TutorialDialogProps {
   open: boolean;
@@ -422,10 +423,18 @@ const steps = [
 
 export function TutorialDialog({ open, onClose }: TutorialDialogProps) {
   const [step, setStep] = useState(0);
+  const { factionsEnabled, leadersEnabled } = useFeatureFlags();
 
-  const current = steps[step];
-  const isFirst = step === 0;
-  const isLast = step === steps.length - 1;
+  const visibleSteps = useMemo(() => steps.filter(s => {
+    if (s.id === 'factions') return factionsEnabled;
+    if (s.id === 'leaders') return leadersEnabled;
+    return true;
+  }), [factionsEnabled, leadersEnabled]);
+
+  const safeStep = Math.min(step, visibleSteps.length - 1);
+  const current = visibleSteps[safeStep];
+  const isFirst = safeStep === 0;
+  const isLast = safeStep === visibleSteps.length - 1;
 
   const handleClose = () => {
     setStep(0);
@@ -439,13 +448,13 @@ export function TutorialDialog({ open, onClose }: TutorialDialogProps) {
           <DialogTitle className="font-heading text-lg text-primary">{current.title}</DialogTitle>
           {/* Step indicator */}
           <div className="flex gap-1 mt-1">
-            {steps.map((_, i) => (
+            {visibleSteps.map((_, i) => (
               <button
                 key={i}
                 onClick={() => setStep(i)}
                 className={cn(
                   'flex-1 h-1 rounded-full transition-all',
-                  i === step ? 'bg-primary' : i < step ? 'bg-primary/40' : 'bg-border'
+                  i === safeStep ? 'bg-primary' : i < safeStep ? 'bg-primary/40' : 'bg-border'
                 )}
               />
             ))}
@@ -474,7 +483,7 @@ export function TutorialDialog({ open, onClose }: TutorialDialogProps) {
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
-          {step + 1} / {steps.length}
+          {safeStep + 1} / {visibleSteps.length}
         </p>
       </DialogContent>
     </Dialog>

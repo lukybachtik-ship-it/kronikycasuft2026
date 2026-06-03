@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { ALL_CARDS } from '@/game/cards';
 import { FactionIcon } from './FactionIcon';
 import type { Faction } from '@/game/types';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 interface CardListDialogProps {
   open: boolean;
