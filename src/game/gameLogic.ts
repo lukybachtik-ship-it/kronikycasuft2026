@@ -1,8 +1,9 @@
 import { Card, Faction, GameState, PlayerState, INITIAL_TOWER, INITIAL_WALL, INITIAL_RESOURCES, INITIAL_INCOME, HAND_SIZE, WIN_TOWER } from './types';
-import { getCardsForFaction, shuffleDeck } from './cards';
+import { getCardsForFaction, getNeutralOnlyDeck, shuffleDeck } from './cards';
 
-export function createPlayerState(name: string, faction: Faction): PlayerState {
-  const deck = shuffleDeck(getCardsForFaction(faction));
+export function createPlayerState(name: string, faction: Faction, factionsEnabled: boolean = true): PlayerState {
+  const sourceCards = factionsEnabled ? getCardsForFaction(faction) : getNeutralOnlyDeck();
+  const deck = shuffleDeck(sourceCards);
   const hand = deck.splice(0, HAND_SIZE);
   return {
     name,
@@ -24,17 +25,18 @@ export function createPlayerState(name: string, faction: Faction): PlayerState {
   };
 }
 
-export function createGameState(roomCode: string, p1Name: string, p1Faction: Faction, p2Name: string, p2Faction: Faction): GameState {
+export function createGameState(roomCode: string, p1Name: string, p1Faction: Faction, p2Name: string, p2Faction: Faction, factionsEnabled: boolean = true): GameState {
   return {
     roomCode,
-    player1: createPlayerState(p1Name, p1Faction),
-    player2: createPlayerState(p2Name, p2Faction),
+    player1: createPlayerState(p1Name, p1Faction, factionsEnabled),
+    player2: createPlayerState(p2Name, p2Faction, factionsEnabled),
     currentTurn: 1,
     phase: 'production',
     lastPlayedCard: null,
     winner: null,
     winCondition: null,
     turnNumber: 1,
+    factionsEnabled,
   };
 }
 
