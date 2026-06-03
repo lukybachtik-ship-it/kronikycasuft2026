@@ -61,7 +61,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
   const basePool = useMemo(
     () => factionsEnabled
       ? ALL_CARDS
-      : ALL_CARDS.filter(c => c.faction === 'neutral' || (c.isReaction && c.faction === 'neutral')),
+      : ALL_CARDS.filter(c => c.faction === 'neutral'),
     [factionsEnabled],
   );
 
