@@ -87,6 +87,18 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
     return cards.sort((a, b) => a.cost - b.cost);
   }, [filter, search, basePool]);
 
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(ALL_CARDS, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kroniky-cards-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
