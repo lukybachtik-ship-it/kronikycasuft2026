@@ -108,13 +108,25 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
           </DialogTitle>
         </DialogHeader>
 
-        {/* Search */}
-        <Input
-          placeholder="Hledat kartu..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="bg-background/50 border-border font-body text-sm"
-        />
+        {/* Search + Export */}
+        <div className="flex gap-2">
+          <Input
+            placeholder="Hledat kartu..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="bg-background/50 border-border font-body text-sm flex-1"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            className="font-heading text-xs shrink-0"
+            title="Stáhnout všechny karty jako JSON"
+          >
+            <Download className="h-3.5 w-3.5 mr-1" />
+            Export JSON
+          </Button>
+        </div>
 
         {/* Faction filter */}
         <div className="flex flex-wrap gap-1.5">
