@@ -91,7 +91,7 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg text-primary">
-            📜 Seznam všech karet ({ALL_CARDS.length})
+            📜 Seznam všech karet ({basePool.length})
           </DialogTitle>
         </DialogHeader>
 
