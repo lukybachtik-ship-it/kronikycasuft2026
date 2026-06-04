@@ -161,6 +161,13 @@ export function applyCardEffect(
       if (card.id === 420 && p.wall > 15) o = dealDamage(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall); // PRŮRAZ 5 navíc
       if (card.id === 422 && (flags.preCostArmy ?? p.army) > 10) o = dealDamage(o, flags.halfDamage ? 4 : 8, false); // ÚTOK 8 navíc (Zeď)
       if (card.id === 540 && (flags.preCostArmy ?? p.army) > 15) o = dealDamage(o, flags.halfDamage ? 4 : 8, !flags.redirectToWall); // PRŮRAZ 8 navíc
+      if (card.id === 549 && opponent.wall > 10) o = dealDamage(o, flags.halfDamage ? 3 : 6, !flags.redirectToWall); // Trojský kůň: PRŮRAZ +6
+      if (card.id === 555 && opponent.wall <= effectiveDmg) {
+        // Řecký oheň: zničil zeď → PRŮRAZ 5 + ZTRÁTA 3 Armáda
+        o = dealDamage(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall);
+        o.army = Math.max(0, o.army - 3);
+      }
+      if (card.id === 557 && player.wall > 15) o = dealDamage(o, flags.halfDamage ? 2 : 5, false); // Obléhací věž: ÚTOK +5
       break;
     }
 
