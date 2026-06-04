@@ -1,82 +1,47 @@
+# Přidání 16 nových neutrálních karet (544–559)
 
-# Postupný rollout funkcí: Frakce & Vůdci
+Karty jsou platné a zapadají do existujícího systému (typy, target, resourceType). Většina využije generické větve v `cardEffects.ts` (income/defense/attack), pár vyžaduje specifickou side-effect logiku podle ID.
 
-Cíl: Aplikaci uvést nejdřív v minimalistické podobě (čistý Arcomage s neutrálními kartami) a podle potřeby admin postupně zapne frakce a poté vůdce. Nastavení musí platit globálně pro všechny hráče (i v multiplayeru) a načíst se při další návštěvě.
+## Soubory ke změně
 
-## 1. Globální feature flagy v databázi
+### 1) `src/game/cards.ts`
+Přidat 16 záznamů do pole `ALL_CARDS` před sekci REAKCE (za ID 543). Data přesně podle JSON souborů.
 
-Nová tabulka `feature_flags` v Lovable Cloud:
+### 2) `src/game/cardEffects.ts`
+Přidat ID-specifickou logiku tam, kde generická větev nestačí:
 
-```text
-feature_flags
-- key          text primary key   (např. 'factions_enabled', 'leaders_enabled')
-- enabled      boolean
-- updated_at   timestamptz
-```
+| ID | Karta | Co generika udělá sama | Co je třeba doplnit |
+|----|-------|------------------------|---------------------|
+| 544 Verbíř | income +1 Armáda | LÍZNI 1 auto, income auto | nic |
+| 545 Kaple | LÉČENÍ 6 Věž | defense Věž, LÍZNI 1 auto | nic |
+| 546 Velká katedrála | LÉČENÍ 18 Věž | defense Věž | nic |
+| 547 Kupecká gilda | PŘÍJEM +1/+1/+1 (já) | – (target Vše) | v `income/Vše`: ID 547 → +1 ke všem příjmům hráče |
+| 548 Hladomor | -1 PŘÍJEM Surovin a Víry soupeři | – (special) | v `special`: `o.materialIncome = Math.max(0, o.materialIncome-1); o.faithIncome = Math.max(0, o.faithIncome-1);` |
+| 549 Trojský kůň | PRŮRAZ 6 + podmínka +6 | attack Věž 6 | side-effect: `if (opponent.wall > 10) o = dealDamage(o, half?3:6, !redirectToWall);` |
+| 550 Tržiště | ZISK 7 zdrojů 1 typu dle volby | – | viz níže (pending action vs. zjednodušení) |
+| 551 Opěrné valy | POSÍLENÍ 7 + podmínka +7 | defense Zeď | `if (wallBefore === 0) p.wall += 7;` |
+| 552 Holubí pošta | LÍZNI 2, pak ZAHOĎ 1 | drawExtra +2 auto | viz níže (pending discard) |
+| 553 Plenění | KRÁDEŽ 3 Suroviny + 3 Armáda | – (special) | steal min(3,o.materials)+min(3,o.army) → hráči |
+| 554 Klatba | -5 Víra soupeř, +3 podmínka | – (special) | `o.faith=Math.max(0,o.faith-5); if (opponent.faith > player.faith) o.faith=Math.max(0,o.faith-3);` |
+| 555 Řecký oheň | ÚTOK 12 + podmínka průraz +5 a -3 Armáda soupeři | attack Zeď 12 | `if (opponent.wall <= effectiveDmg) { o = dealDamage(o, half?2:5, !redirectToWall); o.army = Math.max(0, o.army-3); }` |
+| 556 Zbrojnice | PŘÍJEM +2 Armáda | income Armáda | nic |
+| 557 Obléhací věž | ÚTOK 10 + podmínka +5 | attack Zeď | `if (player.wall > 15) o = dealDamage(o, half?2:5, false);` |
+| 558 Rychlý pochod | ÚTOK 4 + HRAJ ZNOVA | playAgain auto (rule obsahuje "hraj znova") | special handler: `o = dealDamage(o, half?2:4, false);` |
+| 559 Zlatý věk | +1 příjem všeho oběma | – (income Vše) | v `income/Vše`: ID 559 → +1 ke všem příjmům oběma hráčům |
 
-- RLS: `SELECT` veřejný (anon + authenticated), `UPDATE/INSERT` pouze přes service_role (admin route bude používat anon klíč + jednoduché heslo, viz níže).
-- Seed: `factions_enabled=false`, `leaders_enabled=false`.
-- Pravidlo: `leaders_enabled` má smysl pouze pokud `factions_enabled=true`. UI a logika to budou vynucovat (vůdci se vypnou, pokud frakce nejsou ON).
+## Speciální případy
 
-## 2. Admin stránka `/admin`
+### Karta 550 (Tržiště) – volba zdroje
+UI pro výběr zdroje by vyžadovala nový `PendingAction` typ a nový dialog. Pro zachování rozsahu navrhuji **zjednodušení**: rozdělit 7 zdrojů jako 3 Suroviny / 2 Víra / 2 Armáda (analogicky např. ke Veletrhu 304 který dává 3/3/3). Pokud chceš plnou volbu hráčem, řekni – přidá to nový pending dialog + cca 60 řádků v `Index.tsx`.
 
-- Nová route v `src/App.tsx` → `src/pages/Admin.tsx`.
-- Skrytá – nikde na ni nevede odkaz, dostupná jen přímým zadáním URL.
-- Jednoduchý gate: textové pole pro admin heslo. Heslo držené jako Supabase secret + ověřené přes edge funkci `verify-admin` (aby heslo nebylo v klientu). Po úspěšném ověření se v `sessionStorage` uloží krátkodobý token.
-- UI: dva přepínače (Frakce / Vůdci) + tlačítko Uložit. Vypsaný `updated_at` pro každý flag.
-- Změna se zapíše přes edge funkci `set-feature-flag` (service role), takže běžný klient nemůže flag změnit.
+### Karta 552 (Holubí pošta) – ZAHOĎ po LÍZNI
+Existující systém `pendingAction: 'discard_from_hand'` existuje. Lízne se 2 přes `drawExtra`, pak nastavit pending discard 1 z ruky. Vyžaduje malou úpravu v `Index.tsx` (po vyřešení drawExtra spustit pending discard pro ID 552). Cca 10 řádků.
 
-## 3. Načítání flagů v klientu
+## Validace
+- Spustit `bunx vitest run` – existujících 110 testů musí projít.
+- Vyzkoušet v Seznamu karet (CardListDialog) že se nové karty zobrazí.
+- V Basic módu (factions OFF) jsou všechny nové karty automaticky v poolu (`getNeutralOnlyDeck` filtruje podle `faction === 'neutral'`).
 
-- Nový hook `useFeatureFlags()` v `src/hooks/useFeatureFlags.ts`:
-  - Při startu app načte řádky z `feature_flags`.
-  - Subscribe na Realtime kanál tabulky → flagy se aplikují i během rozjeté session.
-  - Vrací `{ factionsEnabled, leadersEnabled, loading }`.
-- `App.tsx` obalí stránky providerem `FeatureFlagsProvider`, takže flagy jsou dostupné všude.
-
-## 4. Dopady na hlavní obrazovku (`src/pages/Index.tsx`)
-
-Lobby reaguje na flagy:
-- **Oba OFF (default):** schovat výběr frakce i checkbox „Hra s vůdci". Hra startuje přímo do základní varianty – oba hráči mají balíček složený jen z neutrálních karet. Sekce statistik (`FactionWins`) se nezobrazuje.
-- **Frakce ON, Vůdci OFF:** zobrazí se výběr frakce, checkbox vůdců je skrytý. Statistika výher se zobrazí.
-- **Oba ON:** stav jako dnes.
-- Tlačítka „Hostit", „Připojit se", „Hrát proti AI" zůstávají vždy, ale jejich tok výběru se zkrátí podle flagů.
-
-## 5. Dopady na herní logiku
-
-- `createPlayerState` / `createGameState` (`src/game/gameLogic.ts`) dostane parametr `factionsEnabled`. Když `false`, místo `getCardsForFaction(faction)` použije balíček pouze z neutrálních karet (nový helper `getNeutralOnlyDeck()` v `src/game/cards.ts`).
-- Combo bonusy, kontrola frakcí v `checkCombo` a podobné se v základní variantě nikdy nespustí (neutrální karty combo nebudí), takže není potřeba speciální větvení – pouze ověřit a doplnit unit testy.
-- AI (`src/game/aiOpponent.ts`): když je frakce vypnuta, AI hraje stejně, jen z neutrálního balíčku; když jsou vůdci vypnuti, AI nedostane `leaderId`. Skip větve pro výběr vůdce / použití schopnosti, pokud `leaderId == null`.
-- Multiplayer (`useMultiplayer.ts`): při založení místnosti se aktuální flagy uloží spolu s `game_states`, aby oba klienti hráli stejnou variantu (zabrání race condition, kdy admin přepne flag uprostřed hry).
-
-## 6. Seznam karet (`CardListDialog.tsx`)
-
-- Když `factionsEnabled=false`: skrýt všechny faction filtry, ukázat pouze neutrální + reakční karty (nebo jen neutrální podle 7. bodu). Titulek a počítadlo `ALL_CARDS.length` přepočítat na zobrazené.
-- Reakce: necháme zobrazené i v základní variantě, protože reakční karty jsou neutrální mechanika (potvrdíme s tebou, viz „Otevřené body").
-
-## 7. Tutoriál „Jak hrát?" (`TutorialDialog.tsx`)
-
-- Tutoriál se rozdělí na sekce, které se zobrazují podmíněně:
-  - Vždy: cíl hry, zdroje, anatomie karty, průběh tahu, klíčová slova.
-  - Pouze pokud `factionsEnabled`: sekce o frakcích, comba.
-  - Pouze pokud `leadersEnabled`: sekce o vůdcích.
-  - Reakce: vždy (základní mechanika).
-- Navigace mezi kroky se přepočítá podle viditelných sekcí.
-
-## 8. Ostatní UI prvky
-
-- `FactionWins` komponenta: render only when `factionsEnabled`.
-- Případné odkazy na frakce v `GameBoard` / `PlayerStats` (ikona frakce, combo counter) se v základní variantě skryjí.
-
-## Technické detaily
-
-- **Migrace:** vytvoření `feature_flags` + GRANTy + RLS + seed dvou řádků.
-- **Edge funkce:** `verify-admin` (POST heslo → token), `set-feature-flag` (POST {key, enabled, token}). Sdílený `ADMIN_PASSWORD` secret.
-- **Klient:** `FeatureFlagsContext`, `useFeatureFlags`, ochranné fallbacky (loading skeleton v lobby, dokud flagy nejsou načteny — zabrání bliknutí frakcí).
-- **Multiplayer kompatibilita:** přidat do `GameState` pole `featureFlags: { factions: boolean; leaders: boolean }` (analogicky k `leadersEnabled`, které již existuje) a v `useMultiplayer` ho serializovat.
-
-## Otevřené body (potvrď před implementací)
-
-1. **Admin heslo:** můžu založit nový secret `ADMIN_PASSWORD` (zadáš hodnotu po přepnutí do build módu)? Nebo preferuješ jiný způsob ověření (Supabase Auth + role)?
-2. **Reakční karty v základní variantě:** mají zůstat zapnuté i když jsou frakce vypnuté (jako neutrální mechanika), nebo se mají v základní Arcomage variantě také schovat?
-3. **URL admin stránky:** `/admin` ok, nebo chceš obfuskovanější (např. `/x/settings`)?
+## Mimo rozsah
+- Žádné nové reakce.
+- Bez úprav AI – `aiOpponent.ts` pracuje s genericky podle effectType/value, nové karty budou hodnoceny rozumně bez ladění.
