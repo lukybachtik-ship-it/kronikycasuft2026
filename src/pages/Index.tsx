@@ -672,7 +672,7 @@ const Index = () => {
         const [removed] = player.hand.splice(discardIdx, 1);
         if (removed) player.discard = [...player.discard, removed];
       }
-      if (card.id === 520) {
+      if (card.id === 520 || card.id === 552) {
         const discardIdx = getAIDiscardChoice(player.hand, player, opponent, aiDifficulty || 'medium');
         const [removed] = player.hand.splice(discardIdx, 1);
         if (removed) player.discard = [...player.discard, removed];
