@@ -623,11 +623,11 @@ const Index = () => {
       return true;
     }
 
-    if (!isAI && card.id === 520) {
+    if (!isAI && (card.id === 520 || card.id === 552)) {
       const snapshot: GameState = { ...gs, [playerKey]: player, [opponentKey]: opponent, lastPlayedCard: card };
       setPendingAction({
         type: 'discard_from_hand', cards: player.hand, count: 1,
-        description: 'Dezertér: Zahoď jednu kartu z ruky',
+        description: card.id === 520 ? 'Dezertér: Zahoď jednu kartu z ruky' : 'Holubí pošta: Zahoď jednu kartu z ruky',
         playerKey, opponentKey, gameStateSnapshot: snapshot, playAgain,
       });
       return true;
