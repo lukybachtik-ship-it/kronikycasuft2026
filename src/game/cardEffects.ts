@@ -368,6 +368,25 @@ export function applyCardEffect(
         p.materials = Math.max(0, p.materials - 4);
         o.materials = Math.max(0, o.materials - 4);
       }
+      // Hladomor (548): -1 Příjem Surovin a Víry soupeři
+      if (card.id === 548) {
+        o.materialIncome = Math.max(0, o.materialIncome - 1);
+        o.faithIncome = Math.max(0, o.faithIncome - 1);
+      }
+      // Plenění (553): KRÁDEŽ 3 Suroviny + 3 Armáda
+      if (card.id === 553) {
+        const ms = Math.min(o.materials, 3); o.materials -= ms; p.materials += ms;
+        const as = Math.min(o.army, 3); o.army -= as; p.army += as;
+      }
+      // Klatba (554): ZTRÁTA 5 Víra soupeř, podmínka +3
+      if (card.id === 554) {
+        o.faith = Math.max(0, o.faith - 5);
+        if (opponent.faith > player.faith) o.faith = Math.max(0, o.faith - 3);
+      }
+      // Rychlý pochod (558): ÚTOK 4 na Zeď (HRAJ ZNOVA auto)
+      if (card.id === 558) {
+        o = dealDamage(o, flags.halfDamage ? 2 : 4, false);
+      }
       break;
     }
   }
