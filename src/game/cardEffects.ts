@@ -250,6 +250,7 @@ export function applyCardEffect(
       else if (card.id === 317) { p.faith += 2; }
       else if (card.id === 536) { p.materials += 8; } // Výměna zboží
       else if (card.id === 423) { p.materials += 12; } // Diktátor Říma: ZISK 12 Surovin
+      else if (card.id === 550) { p.materials += 3; p.faith += 2; p.army += 2; } // Tržiště: 3/2/2
       else {
         if (card.target === 'Suroviny') p.materials += card.effectValue;
         else if (card.target === 'Víra') p.faith += card.effectValue;
