@@ -211,6 +211,12 @@ export function applyCardEffect(
         if (card.id === 122) { p.armyIncome += 1; p.faithIncome += 1; } // Posvátná přísaha
         else if (card.id === 223) { p.materialIncome += 1; p.faithIncome += 1; p.armyIncome += 1; } // Konkláve
         else if (card.id === 322) { p.faithIncome += 1; p.armyIncome += 1; } // Homunkulus
+        else if (card.id === 547) { p.materialIncome += 1; p.faithIncome += 1; p.armyIncome += 1; } // Kupecká gilda
+        else if (card.id === 559) {
+          // Zlatý věk: PŘÍJEM +1 ke všem zdrojům oběma hráčům
+          p.materialIncome += 1; p.faithIncome += 1; p.armyIncome += 1;
+          o.materialIncome += 1; o.faithIncome += 1; o.armyIncome += 1;
+        }
       }
 
       // Side effects
