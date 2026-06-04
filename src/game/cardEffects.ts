@@ -198,6 +198,7 @@ export function applyCardEffect(
       if (card.id === 222 && p.faith > 8) p.wall += 6; // Patronát: PODMÍNKA
       if (card.id === 537) p.tower += 3; // Strážní věžička: LÉČENÍ 3 Věž
       if (card.id === 543 && wallBefore < 5) p.tower += 5; // Pevnost: PODMÍNKA (checks wall before adding)
+      if (card.id === 551 && wallBefore === 0) p.wall += 7; // Opěrné valy: POSÍLENÍ +7
       break;
     }
 
