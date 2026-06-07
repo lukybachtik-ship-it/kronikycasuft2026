@@ -128,6 +128,10 @@ export default function Admin() {
       name: '👑 Hra s vůdci',
       desc: 'Vyžaduje zapnuté frakce. Hráči si po výběru frakce zvolí vůdce s pasivní a aktivní schopností.',
     },
+    hide_tamerlan: {
+      name: '🚫 Skrýt Tamerlána – Bič Boží',
+      desc: 'Když je zapnuto, karta "Tamerlán – Bič Boží" (ID 501) se nedostane do hry ani do seznamu karet. Užitečné v základním režimu bez frakcí, kde je příliš silná.',
+    },
   };
 
   return (

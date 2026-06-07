@@ -47,7 +47,7 @@ const FACTION_BORDER: Record<string, string> = {
 };
 
 export function CardListDialog({ open, onClose }: CardListDialogProps) {
-  const { factionsEnabled } = useFeatureFlags();
+  const { factionsEnabled, hideTamerlan } = useFeatureFlags();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
 
@@ -60,10 +60,11 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
   );
 
   const basePool = useMemo(
-    () => factionsEnabled
-      ? ALL_CARDS
-      : ALL_CARDS.filter(c => c.faction === 'neutral'),
-    [factionsEnabled],
+    () => {
+      const pool = factionsEnabled ? ALL_CARDS : ALL_CARDS.filter(c => c.faction === 'neutral');
+      return hideTamerlan ? pool.filter(c => c.id !== 501) : pool;
+    },
+    [factionsEnabled, hideTamerlan],
   );
 
   const filteredCards = useMemo(() => {

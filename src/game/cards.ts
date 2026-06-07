@@ -180,18 +180,24 @@ export const ALL_CARDS: Card[] = [
   { id: 610, name: 'Časová kapsa', faction: 'philosophers', resourceType: 'faith', cost: 5, effectType: 'special', effectValue: 0, target: '-', specialRule: 'REAKCE — SPUSTÍ SE: Věž ≤ 0 → Věž zůstane na 1. Hraj tah navíc', flavorText: 'Ještě není konec. Nikdy není konec.', isReaction: true },
 ];
 
+import { HIDDEN_CARD_IDS } from '@/hooks/useFeatureFlags';
+
+function notHidden(c: Card): boolean {
+  return !HIDDEN_CARD_IDS.has(c.id);
+}
+
 export function getCardsForFaction(faction: Faction): Card[] {
-  const factionCards = ALL_CARDS.filter(c => c.faction === faction && !c.isReaction);
-  const neutralCards = ALL_CARDS.filter(c => c.faction === 'neutral' && !c.isReaction);
+  const factionCards = ALL_CARDS.filter(c => c.faction === faction && !c.isReaction && notHidden(c));
+  const neutralCards = ALL_CARDS.filter(c => c.faction === 'neutral' && !c.isReaction && notHidden(c));
   // Add faction-specific reactions + neutral reactions
-  const factionReactions = ALL_CARDS.filter(c => c.isReaction && (c.faction === faction || c.faction === 'neutral'));
+  const factionReactions = ALL_CARDS.filter(c => c.isReaction && (c.faction === faction || c.faction === 'neutral') && notHidden(c));
   return [...factionCards, ...neutralCards, ...factionReactions];
 }
 
 // Basic mode (no factions): only neutral cards + neutral reactions
 export function getNeutralOnlyDeck(): Card[] {
-  const neutralCards = ALL_CARDS.filter(c => c.faction === 'neutral' && !c.isReaction);
-  const neutralReactions = ALL_CARDS.filter(c => c.isReaction && c.faction === 'neutral');
+  const neutralCards = ALL_CARDS.filter(c => c.faction === 'neutral' && !c.isReaction && notHidden(c));
+  const neutralReactions = ALL_CARDS.filter(c => c.isReaction && c.faction === 'neutral' && notHidden(c));
   // Duplicate to ensure deck has enough cards
   return [...neutralCards, ...neutralCards, ...neutralCards, ...neutralReactions];
 }
