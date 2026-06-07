@@ -6,9 +6,10 @@ interface PlayerStatsProps {
   player: PlayerState;
   isOpponent?: boolean;
   isActive?: boolean;
+  showFaction?: boolean;
 }
 
-export function PlayerStats({ player, isOpponent, isActive }: PlayerStatsProps) {
+export function PlayerStats({ player, isOpponent, isActive, showFaction = true }: PlayerStatsProps) {
   const factionInfo = FACTION_INFO[player.faction];
 
   return (
@@ -19,7 +20,7 @@ export function PlayerStats({ player, isOpponent, isActive }: PlayerStatsProps) 
       {/* Row 1: Name + Tower + Wall */}
       <div className={cn('flex items-center gap-2 sm:gap-3', isOpponent && 'flex-row-reverse')}>
         <div className="flex items-center gap-1 min-w-0">
-          <FactionIcon faction={player.faction} size="sm" />
+          {showFaction && <FactionIcon faction={player.faction} size="sm" />}
           <span className="font-heading text-xs sm:text-sm font-semibold text-foreground truncate max-w-[60px] sm:max-w-none">
             {player.name}
           </span>
