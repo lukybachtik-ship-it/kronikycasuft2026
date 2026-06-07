@@ -1277,7 +1277,7 @@ const Index = () => {
         <h1 className="font-medieval text-5xl text-primary text-glow mb-2">
           Kroniky Času
         </h1>
-        <p className="font-heading text-lg text-foreground/70 mb-8">Arcomage</p>
+        <div className="mb-8" />
 
         <div className="space-y-4 mb-6">
           <Input
