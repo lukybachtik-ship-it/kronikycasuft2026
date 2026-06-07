@@ -57,7 +57,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
       {/* Opponent stats */}
       <div className={cn('relative shrink-0', isLandscape ? 'p-0.5 px-1' : 'p-1.5 sm:p-3', effectAnim?.target === 'opponent' && effectAnim.type === 'attack' && 'animate-shake')}>
         <div className="flex items-center gap-1">
-          <div className="flex-1"><PlayerStats player={opponent} isOpponent isActive={!isMyTurn} /></div>
+          <div className="flex-1"><PlayerStats player={opponent} isOpponent isActive={!isMyTurn} showFaction={gameState.factionsEnabled} /></div>
           {oppLeader && gameState.leadersEnabled && (
             <div className="text-[8px] sm:text-[9px] font-heading text-muted-foreground shrink-0">
               👑 {oppLeader.name}
