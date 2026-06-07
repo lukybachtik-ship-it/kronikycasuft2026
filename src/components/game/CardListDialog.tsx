@@ -66,18 +66,6 @@ export function CardListDialog({ open, onClose }: CardListDialogProps) {
     },
     [factionsEnabled, hideTamerlan],
   );
-    () => factionsEnabled
-      ? FACTION_FILTERS
-      : FACTION_FILTERS.filter(f => f.value === 'all' || f.value === 'neutral' || f.value === 'reaction'),
-    [factionsEnabled],
-  );
-
-  const basePool = useMemo(
-    () => factionsEnabled
-      ? ALL_CARDS
-      : ALL_CARDS.filter(c => c.faction === 'neutral'),
-    [factionsEnabled],
-  );
 
   const filteredCards = useMemo(() => {
     let cards = [...basePool];
