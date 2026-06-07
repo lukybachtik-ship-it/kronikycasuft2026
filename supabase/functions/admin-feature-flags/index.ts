@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'set') {
-      const validKeys = ['factions_enabled', 'leaders_enabled'];
+      const validKeys = ['factions_enabled', 'leaders_enabled', 'hide_tamerlan'];
       if (!key || !validKeys.includes(key) || typeof enabled !== 'boolean') {
         return new Response(JSON.stringify({ error: 'Invalid key or value' }), {
           status: 400,
