@@ -1,0 +1,1 @@
+INSERT INTO public.feature_flags (key, enabled) VALUES ('hide_tamerlan', false) ON CONFLICT (key) DO NOTHING;
