@@ -226,7 +226,7 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
 
       {/* My stats */}
       <div className={cn('relative shrink-0', isLandscape ? 'px-1 pb-0' : 'px-1.5 sm:px-3 pb-0.5 sm:pb-1', effectAnim?.target === 'player' && effectAnim.type === 'defense' && 'animate-glow-pulse')}>
-        <PlayerStats player={me} isActive={isMyTurn} />
+        <PlayerStats player={me} isActive={isMyTurn} showFaction={gameState.factionsEnabled} />
         {effectAnim?.target === 'player' && (
           <EffectAnimation effect={effectAnim.type} target="player" />
         )}
