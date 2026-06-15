@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Faction, GameState } from '@/game/types';
 import { createGameState } from '@/game/gameLogic';
+import { shouldAcceptIncoming as acceptGuard } from './multiplayerState';
 
 export type MultiplayerStatus = 'idle' | 'creating' | 'joining' | 'waiting' | 'faction_select' | 'playing' | 'finished' | 'error';
 
@@ -58,23 +59,17 @@ function generateRoomCode(): string {
   return Math.random().toString(36).substring(2, 6).toUpperCase();
 }
 
-/**
- * Decide whether an incoming realtime state should replace the current local state.
- * Reject strictly-older versions to defend against out-of-order realtime delivery.
- */
 function shouldAcceptIncoming(prev: GameState | null, incoming: GameState): boolean {
-  if (!prev) return true;
-  const prevV = prev.stateVersion ?? 0;
-  const incV = incoming.stateVersion ?? 0;
-  if (incV > prevV) return true;
-  if (incV < prevV) {
-    console.warn('[MP] dropping stale realtime state', { incV, prevV, incTurn: incoming.turnNumber, prevTurn: prev.turnNumber });
-    return false;
+  const ok = acceptGuard(prev, incoming);
+  if (!ok) {
+    console.warn('[MP] dropping stale realtime state', {
+      incV: incoming.stateVersion,
+      prevV: prev?.stateVersion,
+      incTurn: incoming.turnNumber,
+      prevTurn: prev?.turnNumber,
+    });
   }
-  // Same version — fall back to turnNumber as tiebreaker
-  if (incoming.turnNumber >= prev.turnNumber) return true;
-  console.warn('[MP] dropping out-of-order realtime state', { incTurn: incoming.turnNumber, prevTurn: prev.turnNumber });
-  return false;
+  return ok;
 }
 
 export function useMultiplayer(): UseMultiplayerReturn {
