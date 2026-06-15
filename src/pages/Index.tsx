@@ -246,11 +246,12 @@ const Index = () => {
     playedCard: Card,
     player: PlayerState,
     opponent: PlayerState
-  ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; cancelAttack: boolean } {
+  ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; cancelAttack: boolean; redirectToWall: boolean } {
     let p = { ...player };
     let o = { ...opponent, reactions: [...opponent.reactions] };
     let triggered: Card | null = null;
     let cancelAttack = false;
+    let redirectToWall = false;
 
     for (let i = o.reactions.length - 1; i >= 0; i--) {
       const reaction = o.reactions[i];
@@ -262,8 +263,8 @@ const Index = () => {
           shouldTrigger = playedCard.effectType === 'attack';
           if (shouldTrigger) {
             o.wall += 10;
-            // Force attack to go through wall (not bypass it)
-            (playedCard as any)._redirectToWall = true;
+            // Force attack to go through wall (not bypass it) — local flag only, never mutate the card
+            redirectToWall = true;
           }
           break;
         case 602:
@@ -288,7 +289,7 @@ const Index = () => {
       }
     }
 
-    return { player: p, opponent: o, triggered, cancelAttack };
+    return { player: p, opponent: o, triggered, cancelAttack, redirectToWall };
   }
 
   // Check AFTER-effect reactions
@@ -579,7 +580,7 @@ const Index = () => {
       cannotAttackTower: !!(gs.cannotAttackTower as any)?.[playerKey],
       towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.[opponentKey],
       preCostArmy,
-      redirectToWall: !!(card as any)._redirectToWall,
+      redirectToWall: preReaction.redirectToWall,
     };
 
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
