@@ -178,7 +178,7 @@ export function GameCard({ card, canPlay = true, onPlay, onDiscard, onSetTrap, i
       )}
 
       {/* === ACTION BUTTONS (always visible for touch support) === */}
-      {(onDiscard || onSetTrap) && canPlay && (
+      {(onDiscard || onSetTrap) && (
         <div className={cn(
           'absolute inset-x-0 bottom-0 flex justify-center gap-1 pb-1 bg-gradient-to-t from-black/80 to-transparent pt-3',
         )}>
