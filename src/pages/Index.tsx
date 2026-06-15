@@ -97,10 +97,23 @@ const Index = () => {
     : mp.status;
 
   const updateActiveGameState = useCallback((state: GameState) => {
+    // Bump monotonic version on every write — helps detect/reject stale realtime echoes
+    const versioned: GameState = { ...state, stateVersion: (state.stateVersion ?? 0) + 1 };
+
+    // Sanity assertions
+    if (versioned.currentTurn !== 1 && versioned.currentTurn !== 2) {
+      console.error('[MP] Invalid currentTurn in new state, forcing to 1', versioned.currentTurn);
+      versioned.currentTurn = 1;
+    }
+    if (versioned.phase !== 'production' && versioned.phase !== 'action' && versioned.phase !== 'draw') {
+      console.warn('[MP] Invalid phase, forcing to action', versioned.phase);
+      versioned.phase = 'action';
+    }
+
     if (singleplayerMode) {
-      setLocalGameState(state);
+      setLocalGameState(versioned);
     } else {
-      mp.updateGameState(state);
+      mp.updateGameState(versioned);
     }
   }, [singleplayerMode, mp]);
 
@@ -440,6 +453,7 @@ const Index = () => {
       let turnIncrements = 1;
 
       // Loop to handle mutual skip turns (e.g. both players played Smlouva s Ďáblem)
+      let resolved = false;
       // eslint-disable-next-line no-constant-condition
       while (true) {
         const candidateKey = candidateTurn === 1 ? 'player1' : 'player2';
@@ -454,9 +468,24 @@ const Index = () => {
           // Try the other player
           candidateTurn = candidateTurn === 1 ? 2 : 1;
 
-          // Safety: if we've looped back and both are still skipping, just break
-          // (maximum 4 iterations covers worst case of 2 skips each)
-          if (turnIncrements > 5) break;
+          // Safety: too many iterations — force-advance to candidate, clear all skips
+          if (turnIncrements > 5) {
+            console.warn('[MP] skip-turn loop exceeded safety limit, force-advancing to', candidateTurn);
+            (newSkipTurns as any).player1 = 0;
+            (newSkipTurns as any).player2 = 0;
+            const fallbackKey = candidateKey;
+            const forced = applyIncome({ ...newState[fallbackKey] });
+            newState = {
+              ...newState,
+              [fallbackKey]: forced,
+              skipTurns: { ...newSkipTurns },
+              currentTurn: candidateTurn as 1 | 2,
+              phase: 'action',
+              turnNumber: newState.turnNumber + turnIncrements,
+            };
+            resolved = true;
+            break;
+          }
         } else {
           // This player can play — apply income and leader passives
           let nextPlayer = applyIncome({ ...newState[candidateKey] });
@@ -470,8 +499,13 @@ const Index = () => {
             newState = { ...newState, revealedTopCard: startResult.revealTopCard || null };
           }
           newState = { ...newState, [candidateKey]: nextPlayer, currentTurn: candidateTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + turnIncrements };
+          resolved = true;
           break;
         }
+      }
+
+      if (!resolved) {
+        console.error('[MP] finalizeTurn exited loop without resolving turn — forcing fallback');
       }
     }
 
