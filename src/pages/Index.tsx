@@ -136,7 +136,7 @@ const Index = () => {
         leaderWallAtTurnStart: mp.gameState[myKey].wall,
       },
     };
-    mp.updateGameState(updatedState);
+    updateActiveGameState(updatedState);
   }, [mp.status, mp.gameState?.turnNumber, leadersEnabled, selectedLeader, singleplayerMode]);
 
   // Auto-start basic game (no factions) in multiplayer when both players are in the room
