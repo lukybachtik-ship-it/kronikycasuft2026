@@ -580,7 +580,7 @@ const Index = () => {
       cannotAttackTower: !!(gs.cannotAttackTower as any)?.[playerKey],
       towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.[opponentKey],
       preCostArmy,
-      redirectToWall: !!(card as any)._redirectToWall,
+      redirectToWall: preReaction.redirectToWall,
     };
 
     const result = applyCardEffect(card, player, opponent, cancelAttack, activeFlags);
