@@ -58,6 +58,7 @@ export interface GameState {
   leadersEnabled?: boolean;
   factionsEnabled?: boolean;
   revealedTopCard?: Card | null; // Alexander VI passive
+  stateVersion?: number; // monotonic counter — for realtime race protection
 }
 
 export interface GameRoom {

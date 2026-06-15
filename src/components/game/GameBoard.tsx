@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { GameState, Card, FACTION_INFO } from '@/game/types';
 import { PlayerStats } from './PlayerStats';
 import { TowerVisual } from './TowerVisual';
@@ -39,6 +39,25 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
+
+  // Diagnostic logging — helps trace "both players see opponent's turn" bug reports
+  useEffect(() => {
+    const ct = gameState.currentTurn;
+    if (ct !== 1 && ct !== 2) {
+      console.error('[MP][GameBoard] Invalid currentTurn', { currentTurn: ct, playerNumber, turnNumber: gameState.turnNumber });
+    }
+    if (typeof playerNumber !== 'number' || (playerNumber !== 1 && playerNumber !== 2)) {
+      console.error('[MP][GameBoard] Invalid playerNumber', { playerNumber, currentTurn: ct });
+    }
+    console.log('[MP][GameBoard]', {
+      currentTurn: ct,
+      playerNumber,
+      isMyTurn: ct === playerNumber,
+      turnNumber: gameState.turnNumber,
+      stateVersion: (gameState as any).stateVersion,
+      winner: gameState.winner,
+    });
+  }, [gameState.currentTurn, gameState.turnNumber, playerNumber, gameState.winner]);
   const [viewingTrap, setViewingTrap] = useState<Card | null>(null);
   const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
   const [selectedStealIndex, setSelectedStealIndex] = useState<number | null>(null);
