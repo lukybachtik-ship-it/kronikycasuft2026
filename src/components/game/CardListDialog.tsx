@@ -16,10 +16,10 @@ interface CardListDialogProps {
 
 const FACTION_FILTERS = [
   { value: 'all', label: 'Všechny', icon: '🃏' },
-  { value: 'romans', label: 'Římané', icon: null, faction: 'romans' as Faction },
-  { value: 'teutonic', label: 'Rytíři', icon: null, faction: 'teutonic' as Faction },
-  { value: 'papal', label: 'Papež', icon: null, faction: 'papal' as Faction },
-  { value: 'philosophers', label: 'Filosofové', icon: null, faction: 'philosophers' as Faction },
+  { value: 'romans', label: 'Kohorta', icon: null, faction: 'romans' as Faction },
+  { value: 'teutonic', label: 'Řád sv. Jana', icon: null, faction: 'teutonic' as Faction },
+  { value: 'papal', label: 'Ministerium Borgia', icon: null, faction: 'papal' as Faction },
+  { value: 'philosophers', label: 'Collegium Hermeticum', icon: null, faction: 'philosophers' as Faction },
   { value: 'neutral', label: 'Neutrální', icon: '⚪' },
   { value: 'reaction', label: 'Reakce', icon: '🪤' },
 ] as const;

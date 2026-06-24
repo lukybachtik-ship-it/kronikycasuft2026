@@ -253,10 +253,10 @@ const steps = [
         <p className="text-foreground/80 text-sm mb-3">Každá frakce má unikátní styl a Combo efekt (po 2 kartách v řadě):</p>
         {(
           [
-            { faction: 'romans' as Faction, name: 'Římané', color: 'text-faction-romans', border: 'border-faction-romans/30 bg-faction-romans/10', combo: 'Testudo: +6 Zeď, −6 soupeřova Zeď', desc: 'Rychlé levné útoky a stavba Zdi' },
-            { faction: 'teutonic' as Faction, name: 'Němečtí rytíři', color: 'text-faction-teutonic', border: 'border-faction-teutonic/30 bg-faction-teutonic/10', combo: 'Boží Hradba: +10 Zeď, +2 Věž', desc: 'Extrémní obrana a léčení Věže' },
-            { faction: 'papal' as Faction, name: 'Papežův dvůr', color: 'text-faction-papal', border: 'border-faction-papal/30 bg-faction-papal/10', combo: 'Desátek: ukradni 3 Suroviny a 3 Víry', desc: 'Ekonomika, kradení zdrojů a intriky' },
-            { faction: 'philosophers' as Faction, name: 'Filosofové', color: 'text-faction-philosophers', border: 'border-faction-philosophers/30 bg-faction-philosophers/10', combo: 'Paradox: lízni kartu + extra tah', desc: 'Nejsilnější karty, ale s rizikem' },
+            { faction: 'romans' as Faction, name: 'Kohorta', color: 'text-faction-romans', border: 'border-faction-romans/30 bg-faction-romans/10', combo: 'Testudo: +6 Zeď, −6 soupeřova Zeď', desc: 'Rychlé levné útoky a stavba Zdi' },
+            { faction: 'teutonic' as Faction, name: 'Řád svatého Jana', color: 'text-faction-teutonic', border: 'border-faction-teutonic/30 bg-faction-teutonic/10', combo: 'Boží Hradba: +10 Zeď, +2 Věž', desc: 'Extrémní obrana a léčení Věže' },
+            { faction: 'papal' as Faction, name: 'Ministerium Borgia', color: 'text-faction-papal', border: 'border-faction-papal/30 bg-faction-papal/10', combo: 'Desátek: ukradni 3 Suroviny a 3 Víry', desc: 'Ekonomika, kradení zdrojů a intriky' },
+            { faction: 'philosophers' as Faction, name: 'Collegium Hermeticum', color: 'text-faction-philosophers', border: 'border-faction-philosophers/30 bg-faction-philosophers/10', combo: 'Paradox: lízni kartu + extra tah', desc: 'Nejsilnější karty, ale s rizikem' },
           ]
         ).map(({ faction, name, color, border, combo, desc }) => (
           <div key={faction} className={cn('flex items-start gap-3 rounded p-2.5 border', border)}>
