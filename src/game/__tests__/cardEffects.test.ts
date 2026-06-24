@@ -975,12 +975,13 @@ describe('Reaction cards (601-610)', () => {
     expect(romansDeck.some((c: Card) => c.id === 604)).toBe(false);
   });
 
-  it('reaction cards do not count for combo system', () => {
+  it('reaction cards do not count for combo system (but do not reset it)', () => {
     const card = findCard(605); // roman reaction
     const p = makePlayer({ lastFactionPlayed: 'romans', comboCounter: 1 });
     const { comboActivated, player } = checkCombo(p as any, card);
     expect(comboActivated).toBe(false);
-    expect(player.comboCounter).toBe(0);
+    expect(player.comboCounter).toBe(1);
+    expect(player.lastFactionPlayed).toBe('romans');
   });
 
   it('reaction cards can be played if player has resources', () => {
