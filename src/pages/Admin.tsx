@@ -122,7 +122,7 @@ export default function Admin() {
   const labels: Record<string, { name: string; desc: string }> = {
     factions_enabled: {
       name: '⚔️ Hra s frakcemi',
-      desc: 'Hráči si volí frakci (Římané, Rytíři, Papež, Filosofové) a hrají frakční balíček s combo bonusy.',
+      desc: 'Hráči si volí frakci (Kohorta, Řád svatého Jana, Ministerium Borgia, Collegium Hermeticum) a hrají frakční balíček s combo bonusy.',
     },
     leaders_enabled: {
       name: '👑 Hra s vůdci',

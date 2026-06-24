@@ -79,7 +79,7 @@ export const WIN_TOWER = 50;
 
 export const FACTION_INFO: Record<Faction, { name: string; icon: string; description: string; strength: string; weakness: string; comboName: string; comboEffect: string }> = {
   romans: {
-    name: 'Římané',
+    name: 'Kohorta',
     icon: '⚔️',
     description: 'Stabilita & Armáda – Nejlepší poměr cena/výkon u levných karet.',
     strength: 'Rychlá stavba Zdi, levné útoky',
@@ -88,7 +88,7 @@ export const FACTION_INFO: Record<Faction, { name: string; icon: string; descrip
     comboEffect: '6 DMG do soupeřovy Zdi, +6 tvá Zeď',
   },
   teutonic: {
-    name: 'Němečtí rytíři',
+    name: 'Řád svatého Jana',
     icon: '🛡️',
     description: 'Obrana & Víra – Extrémní obrana a léčení Věže.',
     strength: 'Vydrží dlouho, silné léčení',
@@ -97,7 +97,7 @@ export const FACTION_INFO: Record<Faction, { name: string; icon: string; descrip
     comboEffect: '+10 Zeď, +2 Věž',
   },
   papal: {
-    name: 'Papežův dvůr',
+    name: 'Ministerium Borgia',
     icon: '🐍',
     description: 'Ekonomika & Intriky – Kradení zdrojů, ničení příjmů.',
     strength: 'Soupeře "vyhladoví", manipulace',
@@ -106,7 +106,7 @@ export const FACTION_INFO: Record<Faction, { name: string; icon: string; descrip
     comboEffect: 'Ukradni soupeři 3 Suroviny a 3 Víry',
   },
   philosophers: {
-    name: 'Filosofové',
+    name: 'Collegium Hermeticum',
     icon: '🔮',
     description: 'Magie & Risk – Obří efekty, ale s obětmi.',
     strength: 'Nejsilnější karty ve hře',
