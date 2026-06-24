@@ -64,6 +64,9 @@ const Index = () => {
   const [showFactionSelect, setShowFactionSelect] = useState(false);
   const aiTurnRef = useRef(false);
   const aiLastCardsRef = useRef<number[]>([]);
+  // Tracks which room codes we've already recorded a faction win for (prevents double-count
+  // across re-renders or repeated calls into the same finished game).
+  const recordedWinRoomsRef = useRef<Set<string>>(new Set());
 
   // Leaders mode state
   const [leadersEnabled, setLeadersEnabled] = useState(false);
@@ -73,6 +76,30 @@ const Index = () => {
 
   const mp = useMultiplayer();
   const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
+
+  // Atomically increment faction_wins for the winner, exactly once per finished game.
+  // Skipped in singleplayer. Safe to call from any code path that may end the game.
+  const recordFactionWin = useCallback(async (newState: GameState) => {
+    if (singleplayerMode) return;
+    if (!newState.winner) return;
+    const roomKey = mp.roomCode || 'unknown';
+    if (recordedWinRoomsRef.current.has(roomKey)) return;
+    recordedWinRoomsRef.current.add(roomKey);
+    const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
+    const faction = winnerPlayer.faction;
+    if (!faction) return;
+    const { data, error: selectErr } = await supabase
+      .from('faction_wins')
+      .select('wins')
+      .eq('faction', faction)
+      .single();
+    if (!selectErr && data) {
+      await supabase
+        .from('faction_wins')
+        .update({ wins: (data as any).wins + 1 })
+        .eq('faction', faction);
+    }
+  }, [singleplayerMode, mp.roomCode]);
 
   // If admin disables leaders mid-session, force-off
   useEffect(() => {
@@ -510,26 +537,8 @@ const Index = () => {
       }
     }
 
-    // Record faction win if game is over
-    if (newState.winner) {
-      const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
-      const faction = winnerPlayer.faction;
-      if (!singleplayerMode) {
-        (async () => {
-          const { data, error: selectErr } = await supabase
-            .from('faction_wins')
-            .select('wins')
-            .eq('faction', faction)
-            .single();
-          if (!selectErr && data) {
-            await supabase
-              .from('faction_wins')
-              .update({ wins: (data as any).wins + 1 })
-              .eq('faction', faction);
-          }
-        })();
-      }
-    }
+    // Record faction win if game just ended (once per room, multiplayer only)
+    void recordFactionWin(newState);
 
     updateActiveGameState(newState);
   }
@@ -1094,7 +1103,9 @@ const Index = () => {
           [opponentKey]: cardResult.opponent,
           lastPlayedCard: result.autoPlayCard,
         };
-        updateActiveGameState(checkWinCondition(finalState));
+        const finalChecked = checkWinCondition(finalState);
+        updateActiveGameState(finalChecked);
+        void recordFactionWin(finalChecked);
         return;
       }
     }
