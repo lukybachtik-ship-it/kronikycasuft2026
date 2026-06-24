@@ -1103,7 +1103,9 @@ const Index = () => {
           [opponentKey]: cardResult.opponent,
           lastPlayedCard: result.autoPlayCard,
         };
-        updateActiveGameState(checkWinCondition(finalState));
+        const finalChecked = checkWinCondition(finalState);
+        updateActiveGameState(finalChecked);
+        void recordFactionWin(finalChecked);
         return;
       }
     }
