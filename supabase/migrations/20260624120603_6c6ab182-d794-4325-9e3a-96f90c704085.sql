@@ -1,0 +1,1 @@
+UPDATE public.faction_wins SET wins = 0, updated_at = now();
