@@ -193,7 +193,6 @@ export function applyCardEffect(
       if (card.id === 419) p.materialIncome += 1; // Stavba Limes
       if (card.id === 308) setFlags.towerImmuneFaith = true;
       if (card.id === 519) setFlags.halfDamage = true;
-      if (card.id === 314) setFlags.clearNegativeEffects = true;
       if (card.id === 121 && p.tower < 15) p.wall += 6; // Kastelán: PODMÍNKA
       if (card.id === 222 && p.faith > 8) p.wall += 6; // Patronát: PODMÍNKA
       if (card.id === 537) p.tower += 3; // Strážní věžička: LÉČENÍ 3 Věž
