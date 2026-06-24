@@ -537,26 +537,8 @@ const Index = () => {
       }
     }
 
-    // Record faction win if game is over
-    if (newState.winner) {
-      const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
-      const faction = winnerPlayer.faction;
-      if (!singleplayerMode) {
-        (async () => {
-          const { data, error: selectErr } = await supabase
-            .from('faction_wins')
-            .select('wins')
-            .eq('faction', faction)
-            .single();
-          if (!selectErr && data) {
-            await supabase
-              .from('faction_wins')
-              .update({ wins: (data as any).wins + 1 })
-              .eq('faction', faction);
-          }
-        })();
-      }
-    }
+    // Record faction win if game just ended (once per room, multiplayer only)
+    void recordFactionWin(newState);
 
     updateActiveGameState(newState);
   }
