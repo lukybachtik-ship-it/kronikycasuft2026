@@ -155,10 +155,8 @@ export function checkWinCondition(state: GameState): GameState {
 
 export function checkCombo(player: PlayerState, card: Card): { player: PlayerState; comboActivated: boolean } {
   const p = { ...player };
-  // Only faction cards count for combo (not neutral/reaction)
+  // Neutral and reaction cards do NOT break combo — they're "passed through".
   if (card.faction === 'neutral' || card.isReaction) {
-    p.comboCounter = 0;
-    p.lastFactionPlayed = null;
     return { player: p, comboActivated: false };
   }
 
