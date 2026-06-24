@@ -126,7 +126,7 @@ describe('Attack card effects', () => {
     expect(r.opponent.tower).toBe(18); // 20 - 2
   });
 
-  it('204 (Sforzova zrada) steals 3 materials', () => {
+  it('204 (Boje v Římě) steals 3 materials', () => {
     const card = findCard(204);
     const p = makePlayer({ materials: 5 });
     const o = makePlayer({ materials: 10 });

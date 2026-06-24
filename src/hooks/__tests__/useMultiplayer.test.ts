@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
@@ -47,6 +48,19 @@ import { useMultiplayer } from '../useMultiplayer';
 
 describe('useMultiplayer reconnection', () => {
   beforeEach(() => {
+    // @ts-ignore – jsdom doesn't expose sessionStorage by default in this env
+    if (typeof sessionStorage === 'undefined') {
+      // @ts-ignore
+      globalThis.sessionStorage = {
+        store: {} as Record<string, string>,
+        getItem(key: string) { return this.store[key] ?? null; },
+        setItem(key: string, value: string) { this.store[key] = value; },
+        removeItem(key: string) { delete this.store[key]; },
+        clear() { this.store = {}; },
+        length: 0,
+        key() { return null; },
+      };
+    }
     sessionStorage.clear();
     mockRoomRow = null;
     mockStateRow = null;
