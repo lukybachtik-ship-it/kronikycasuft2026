@@ -451,12 +451,25 @@ describe('Combo system', () => {
     expect(player.lastFactionPlayed).toBe('teutonic');
   });
 
-  it('neutral cards reset combo', () => {
+  it('neutral cards do NOT reset combo (pass-through)', () => {
     const card = findCard(1); // neutral
     let p = makePlayer({ lastFactionPlayed: 'romans', comboCounter: 1 });
     const { player, comboActivated } = checkCombo(p as any, card);
     expect(comboActivated).toBe(false);
-    expect(player.comboCounter).toBe(0);
+    expect(player.comboCounter).toBe(1);
+    expect(player.lastFactionPlayed).toBe('romans');
+  });
+
+  it('combo activates across an intervening neutral card', () => {
+    const neutral = findCard(1);
+    const roman1 = findCard(401);
+    let p = makePlayer({ lastFactionPlayed: null, comboCounter: 0 });
+    ({ player: p } = checkCombo(p as any, roman1));
+    expect(p.comboCounter).toBe(1);
+    ({ player: p } = checkCombo(p as any, neutral));
+    expect(p.comboCounter).toBe(1);
+    const { comboActivated } = checkCombo(p as any, roman1);
+    expect(comboActivated).toBe(true);
   });
 });
 
