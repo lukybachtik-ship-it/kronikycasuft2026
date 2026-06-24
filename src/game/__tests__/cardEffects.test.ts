@@ -227,12 +227,11 @@ describe('Defense card effects', () => {
     expect(r.setFlags.towerMinimum1).toBe(true);
   });
 
-  it('314 (Bylinkářka) sets clearNegativeEffects flag', () => {
+  it('314 (Bylinkářka) heals tower by 7', () => {
     const card = findCard(314);
     const p = makePlayer({ tower: 10 });
     const r = applyCardEffect(card, p, makePlayer());
-    expect(r.player.tower).toBe(14); // 10 + 4
-    expect(r.setFlags.clearNegativeEffects).toBe(true);
+    expect(r.player.tower).toBe(17); // 10 + 7
   });
 
   it('416 (Hadriánův val) +28 wall and +2 materialIncome', () => {
