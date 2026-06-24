@@ -64,16 +64,25 @@ const Index = () => {
   const [showFactionSelect, setShowFactionSelect] = useState(false);
   const aiTurnRef = useRef(false);
   const aiLastCardsRef = useRef<number[]>([]);
-  // Tracks which room IDs we've already recorded a faction win for (prevents double-count
+  // Tracks which room codes we've already recorded a faction win for (prevents double-count
   // across re-renders or repeated calls into the same finished game).
   const recordedWinRoomsRef = useRef<Set<string>>(new Set());
+
+  // Leaders mode state
+  const [leadersEnabled, setLeadersEnabled] = useState(false);
+  const [showLeaderSelect, setShowLeaderSelect] = useState(false);
+  const [selectedLeader, setSelectedLeader] = useState<Leader | null>(null);
+  const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
+
+  const mp = useMultiplayer();
+  const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
 
   // Atomically increment faction_wins for the winner, exactly once per finished game.
   // Skipped in singleplayer. Safe to call from any code path that may end the game.
   const recordFactionWin = useCallback(async (newState: GameState) => {
     if (singleplayerMode) return;
     if (!newState.winner) return;
-    const roomKey = mp.room?.id || mp.room?.code || 'unknown';
+    const roomKey = mp.roomCode || 'unknown';
     if (recordedWinRoomsRef.current.has(roomKey)) return;
     recordedWinRoomsRef.current.add(roomKey);
     const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
@@ -90,16 +99,7 @@ const Index = () => {
         .update({ wins: (data as any).wins + 1 })
         .eq('faction', faction);
     }
-  }, [singleplayerMode, mp.room?.id, mp.room?.code]);
-
-  // Leaders mode state
-  const [leadersEnabled, setLeadersEnabled] = useState(false);
-  const [showLeaderSelect, setShowLeaderSelect] = useState(false);
-  const [selectedLeader, setSelectedLeader] = useState<Leader | null>(null);
-  const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
-
-  const mp = useMultiplayer();
-  const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
+  }, [singleplayerMode, mp.roomCode]);
 
   // If admin disables leaders mid-session, force-off
   useEffect(() => {
