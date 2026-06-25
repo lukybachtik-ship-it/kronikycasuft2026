@@ -3,7 +3,7 @@ import { Card, Faction, ResourceType } from './types';
 export const ALL_CARDS: Card[] = [
   // === ŘÍMANÉ (ID 401-423) ===
   { id: 401, name: 'Formace Želva', faction: 'romans', resourceType: 'army', cost: 3, effectType: 'defense', effectValue: 9, target: 'Zeď', specialRule: 'POSÍLENÍ 9', flavorText: 'Šípy Germánů se odrážejí jako déšť.' },
-  { id: 402, name: 'Pomsta za Varuse', faction: 'romans', resourceType: 'army', cost: 8, effectType: 'attack', effectValue: 10, target: 'Zeď', specialRule: 'ÚTOK 10. PODMÍNKA: Soupeř má více Armády → ÚTOK +5', flavorText: 'Vrátíme orly domů. Teutoburg se nebude opakovat.' },
+  { id: 402, name: 'Pomsta za Vara', faction: 'romans', resourceType: 'army', cost: 8, effectType: 'attack', effectValue: 10, target: 'Zeď', specialRule: 'ÚTOK 10. PODMÍNKA: Soupeř má více Armády → ÚTOK +5', flavorText: 'Vrátíme orly domů. Teutoburg se nebude opakovat.' },
   { id: 403, name: 'Římská silnice', faction: 'romans', resourceType: 'materials', cost: 5, effectType: 'income', effectValue: 1, target: 'Suroviny', specialRule: 'PŘÍJEM +1 Suroviny. POSÍLENÍ 5', flavorText: 'Všechny cesty vedou do Říma, ať už je rok jakýkoliv.' },
   { id: 404, name: 'Obléhací Onager', faction: 'romans', resourceType: 'army', cost: 12, effectType: 'attack', effectValue: 12, target: 'Věž', specialRule: 'PRŮRAZ 12', flavorText: 'Kameny létají vysoko a dopadají tvrdě.' },
   { id: 405, name: 'Pax Romana', faction: 'romans', resourceType: 'materials', cost: 20, effectType: 'defense', effectValue: 25, target: 'Věž', specialRule: 'LÉČENÍ 25 Věž', flavorText: 'Mír nastolíme mečem, udržíme ho zákonem.' },
@@ -83,7 +83,7 @@ export const ALL_CARDS: Card[] = [
 
   // === FILOSOFOVÉ (ID 301-323) ===
   { id: 301, name: 'Alchymistický oheň', faction: 'philosophers', resourceType: 'materials', cost: 7, effectType: 'attack', effectValue: 10, target: 'Zeď', specialRule: 'ÚTOK 10', flavorText: 'Řecký oheň byl jen začátek.' },
-  { id: 302, name: 'Vyvolání Ifrýta', faction: 'philosophers', resourceType: 'faith', cost: 10, effectType: 'attack', effectValue: 12, target: 'Věž', specialRule: 'PRŮRAZ 12. SEBEPOŠKOZENÍ 5 Zeď', flavorText: 'Zkrotit oheň pouště vyžaduje oběť.' },
+  { id: 302, name: 'Vyvolání Ifrita', faction: 'philosophers', resourceType: 'faith', cost: 10, effectType: 'attack', effectValue: 12, target: 'Věž', specialRule: 'PRŮRAZ 12. SEBEPOŠKOZENÍ 5 Zeď', flavorText: 'Zkrotit oheň pouště vyžaduje oběť.' },
   { id: 303, name: 'Pekelná síra', faction: 'philosophers', resourceType: 'faith', cost: 15, effectType: 'attack', effectValue: 12, target: 'Zeď', specialRule: 'ÚTOK 12 Zeď. PRŮRAZ 6 Věž', flavorText: 'Devátý kruh se otevírá. Zrada se trestá ledem.' },
   { id: 304, name: 'Kámen mudrců', faction: 'philosophers', resourceType: 'materials', cost: 5, effectType: 'resources', effectValue: 3, target: 'Vše', specialRule: 'ZISK 3 Suroviny. ZISK 3 Víra. ZISK 3 Armáda', flavorText: 'Transmutace dokončena.' },
   { id: 305, name: 'Časová smyčka', faction: 'philosophers', resourceType: 'materials', cost: 4, effectType: 'special', effectValue: 0, target: '-', specialRule: 'HRAJ ZNOVA. LÍZNI 1', flavorText: 'Už jsme tu jednou byli...' },
@@ -117,7 +117,7 @@ export const ALL_CARDS: Card[] = [
   { id: 508, name: 'Žoldnéři', faction: 'neutral', resourceType: 'materials', cost: 4, effectType: 'attack', effectValue: 6, target: 'Zeď', specialRule: 'ÚTOK 6. VOLITELNÉ: Zaplatíš +2 Suroviny → ÚTOK +4', flavorText: 'Bojujeme za toho, kdo platí víc.' },
   { id: 509, name: 'Úrodný rok', faction: 'neutral', resourceType: 'faith', cost: 2, effectType: 'resources', effectValue: 2, target: 'Vše', specialRule: 'ZISK 2 Suroviny. ZISK 2 Víra. ZISK 2 Armáda', flavorText: 'Bohové nám žehnají.' },
   { id: 510, name: 'Trh s otroky', faction: 'neutral', resourceType: 'materials', cost: 3, effectType: 'income', effectValue: 1, target: 'Suroviny', specialRule: 'PŘÍJEM +1 Suroviny. ZTRÁTA 2 Víra (vlastní)', flavorText: 'Kruté, ale efektivní.' },
-  { id: 511, name: 'Kamenný lom', faction: 'neutral', resourceType: 'materials', cost: 1, effectType: 'defense', effectValue: 3, target: 'Zeď', specialRule: 'POSÍLENÍ 3. PŘÍJEM +1 Suroviny', flavorText: 'Základ každé říše.' },
+  { id: 511, name: 'Kamenolom', faction: 'neutral', resourceType: 'materials', cost: 1, effectType: 'defense', effectValue: 3, target: 'Zeď', specialRule: 'POSÍLENÍ 3. PŘÍJEM +1 Suroviny', flavorText: 'Základ každé říše.' },
   { id: 512, name: 'Zloději', faction: 'neutral', resourceType: 'materials', cost: 2, effectType: 'special', effectValue: 0, target: 'Zdroje', specialRule: 'KRÁDEŽ 2 Suroviny', flavorText: 'Co není přibité, je naše.' },
   { id: 513, name: 'Písečná bouře', faction: 'neutral', resourceType: 'faith', cost: 5, effectType: 'special', effectValue: 0, target: 'Zeď', specialRule: 'ZTRÁTA 5 Zeď (oba hráči)', flavorText: 'Příroda nezná strany.' },
   { id: 514, name: 'Kočovníci', faction: 'neutral', resourceType: 'army', cost: 3, effectType: 'attack', effectValue: 3, target: 'Zeď', specialRule: 'ÚTOK 3. PŘÍJEM +1 Armáda', flavorText: 'Přijeli, vyrabovali, odjeli.' },
