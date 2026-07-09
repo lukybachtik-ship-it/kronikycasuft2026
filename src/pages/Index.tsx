@@ -240,6 +240,7 @@ const Index = () => {
           leaderWallAtTurnStart: state.player2.wall,
         },
       };
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState(withLeaders);
       setShowLeaderSelect(false);
     } else {
