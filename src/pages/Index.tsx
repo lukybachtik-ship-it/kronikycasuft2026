@@ -67,6 +67,7 @@ const Index = () => {
   // Tracks which room codes we've already recorded a faction win for (prevents double-count
   // across re-renders or repeated calls into the same finished game).
   const recordedWinRoomsRef = useRef<Set<string>>(new Set());
+  const spGameIdRef = useRef<string | null>(null);
 
   // Leaders mode state
   const [leadersEnabled, setLeadersEnabled] = useState(false);
