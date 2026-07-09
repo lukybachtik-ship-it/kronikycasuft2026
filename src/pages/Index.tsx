@@ -199,6 +199,7 @@ const Index = () => {
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, faction, aiName, aiFaction);
       const withPhase = { ...state, phase: 'action' as const };
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState(withPhase);
       setShowFactionSelect(false);
     } else {
