@@ -82,6 +82,8 @@ const Index = () => {
   // Skipped in singleplayer. Safe to call from any code path that may end the game.
   const recordFactionWin = useCallback(async (newState: GameState) => {
     if (!newState.winner) return;
+    // In singleplayer count only human wins (player 1); skip AI wins
+    if (singleplayerMode && newState.winner !== 1) return;
     const roomKey = mp.roomCode || spGameIdRef.current || 'unknown';
     if (recordedWinRoomsRef.current.has(roomKey)) return;
     recordedWinRoomsRef.current.add(roomKey);
