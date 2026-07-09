@@ -67,6 +67,7 @@ const Index = () => {
   // Tracks which room codes we've already recorded a faction win for (prevents double-count
   // across re-renders or repeated calls into the same finished game).
   const recordedWinRoomsRef = useRef<Set<string>>(new Set());
+  const spGameIdRef = useRef<string | null>(null);
 
   // Leaders mode state
   const [leadersEnabled, setLeadersEnabled] = useState(false);
@@ -80,9 +81,8 @@ const Index = () => {
   // Atomically increment faction_wins for the winner, exactly once per finished game.
   // Skipped in singleplayer. Safe to call from any code path that may end the game.
   const recordFactionWin = useCallback(async (newState: GameState) => {
-    if (singleplayerMode) return;
     if (!newState.winner) return;
-    const roomKey = mp.roomCode || 'unknown';
+    const roomKey = mp.roomCode || spGameIdRef.current || 'unknown';
     if (recordedWinRoomsRef.current.has(roomKey)) return;
     recordedWinRoomsRef.current.add(roomKey);
     const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
@@ -99,7 +99,7 @@ const Index = () => {
         .update({ wins: (data as any).wins + 1 })
         .eq('faction', faction);
     }
-  }, [singleplayerMode, mp.roomCode]);
+  }, [mp.roomCode]);
 
   // If admin disables leaders mid-session, force-off
   useEffect(() => {
@@ -199,6 +199,7 @@ const Index = () => {
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, faction, aiName, aiFaction);
       const withPhase = { ...state, phase: 'action' as const };
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState(withPhase);
       setShowFactionSelect(false);
     } else {
@@ -239,6 +240,7 @@ const Index = () => {
           leaderWallAtTurnStart: state.player2.wall,
         },
       };
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState(withLeaders);
       setShowLeaderSelect(false);
     } else {
@@ -261,6 +263,7 @@ const Index = () => {
       // Basic mode – start immediately with neutral-only deck
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, 'romans', aiName, 'romans', false);
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState({ ...state, phase: 'action' as const });
     } else {
       setShowFactionSelect(true);

@@ -1,41 +1,25 @@
 ## Cíl
-Usnadnit skládání frakčního comba i přes vyšší podíl neutrálních karet — neutrální karty (a reakce) už nebudou resetovat combo čítač.
+Do statistiky `faction_wins` započítat i hry hráče proti AI (singleplayer), aby statistika ukazovala reálnější poměr výher frakcí.
 
-## Změna logiky
+## Změna
 
-**Soubor:** `src/game/gameLogic.ts` — funkce `checkCombo`
+**Soubor:** `src/pages/Index.tsx` — funkce `recordFactionWin`
 
-Aktuální chování:
-- Neutrální/reakční karta → `comboCounter = 0`, `lastFactionPlayed = null` (combo se ztratí).
-- Frakční karta jiné frakce než minulá → čítač se restartuje na 1.
+- Odstranit ranou `return` větev `if (singleplayerMode) return;`.
+- Zápis proběhne pro vítěznou frakci bez ohledu na režim (multiplayer i singleplayer vs. AI).
+- Deduplikační klíč: v multiplayeru dál `mp.roomCode`; v singleplayeru použít stabilní klíč aktuální hry, např. `sp-${localGameState.startedAt}` nebo `sp-${player1.name}-${turnNumber===... }`. Nejjednodušší je vygenerovat `singleplayerGameId` při startu SP hry (uložit do ref/stavu při zakládání `localGameState`) a použít ho tady jako `roomKey`. Tím se zabrání dvojímu zápisu při re-renderech.
 
-Nové chování:
-- **Neutrální nebo reakční karta** → ponech `comboCounter` i `lastFactionPlayed` beze změny, vrať `comboActivated: false`. Combo „přečká" jakýkoli počet neutrálek.
-- **Frakční karta stejné frakce jako `lastFactionPlayed`** → `comboCounter++`; při ≥2 aktivuj bonus a resetuj čítač (stejně jako dnes).
-- **Frakční karta jiné frakce** → `comboCounter = 1`, `lastFactionPlayed = nová frakce` (stejně jako dnes).
+## Volitelně (doporučeno)
+Aby statistika dávala smysl a nebyla zkreslená vždy „hráč = frakce X, AI = frakce Y", započítávat pouze výhry **lidského hráče** (tj. když `newState.winner === 1` v singleplayeru). AI výhry přeskočit.
 
-Tj. jediná reálná úprava je odstranění větve, která při neutrální/reakční kartě nulovala stav.
-
-## Testy
-
-**Soubor:** `src/game/__tests__/cardEffects.test.ts` (nebo nový `gameLogic.test.ts`, pokud tam pro `checkCombo` ještě testy nejsou) — přidat / upravit:
-
-1. Frakční (papal) → neutrální → frakční (papal) = combo aktivováno.
-2. Frakční (papal) → reakce → frakční (papal) = combo aktivováno.
-3. Frakční (papal) → frakční (romans) = restart čítače na 1, `lastFactionPlayed = 'romans'` (regrese).
-4. Dvě neutrální v řadě bez předchozí frakční karty = `comboCounter` zůstane 0, žádné combo.
-5. Existující test na 2× stejnou frakci v řadě musí dál procházet.
-
-Pokud nějaký existující test předpokládal reset neutrální kartou, upravit jeho očekávání.
+- Otázka na uživatele níže.
 
 ## Co se nemění
-
-- `applyComboBonus` a bonusy jednotlivých frakcí.
-- Skladba balíčků v `cards.ts` (poměr neutrálních vs. frakčních karet zůstává).
-- UI/animace comba — čtou pouze `comboCounter`/`comboActivated`, takže fungují beze změny.
-- Persistované `GameState` v multiplayeru — struktura `PlayerState` se nemění.
+- Schéma DB, RLS ani `faction_wins` řádky.
+- UI komponenta `FactionWins` — čte stejná data.
+- Multiplayer flow zápisu.
 
 ## Verifikace
-
-- `bunx vitest run` — všechny testy zelené.
-- Krátký smoke v UI: zahrát frakční → neutrální → frakční stejné frakce a ověřit, že vyskočí combo bonus.
+- `bunx vitest run` – testy zelené.
+- Odehrát SP hru proti AI, vyhrát → v přehledu statistiky přibude 1 výhra u vítězné frakce.
+- Odehrát druhou SP hru bez reloadu → přičte se další výhra (dedup klíč nesmí blokovat novou hru).
