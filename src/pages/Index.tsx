@@ -79,7 +79,7 @@ const Index = () => {
   const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
 
   // Atomically increment faction_wins for the winner, exactly once per finished game.
-  // Skipped in singleplayer. Safe to call from any code path that may end the game.
+  // In singleplayer only human (player 1) wins count; AI wins are skipped.
   const recordFactionWin = useCallback(async (newState: GameState) => {
     if (!newState.winner) return;
     // In singleplayer count only human wins (player 1); skip AI wins
