@@ -81,9 +81,8 @@ const Index = () => {
   // Atomically increment faction_wins for the winner, exactly once per finished game.
   // Skipped in singleplayer. Safe to call from any code path that may end the game.
   const recordFactionWin = useCallback(async (newState: GameState) => {
-    if (singleplayerMode) return;
     if (!newState.winner) return;
-    const roomKey = mp.roomCode || 'unknown';
+    const roomKey = mp.roomCode || spGameIdRef.current || 'unknown';
     if (recordedWinRoomsRef.current.has(roomKey)) return;
     recordedWinRoomsRef.current.add(roomKey);
     const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
@@ -100,7 +99,7 @@ const Index = () => {
         .update({ wins: (data as any).wins + 1 })
         .eq('faction', faction);
     }
-  }, [singleplayerMode, mp.roomCode]);
+  }, [mp.roomCode]);
 
   // If admin disables leaders mid-session, force-off
   useEffect(() => {
