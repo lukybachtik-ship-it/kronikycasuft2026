@@ -263,6 +263,7 @@ const Index = () => {
       // Basic mode – start immediately with neutral-only deck
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, 'romans', aiName, 'romans', false);
+      spGameIdRef.current = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setLocalGameState({ ...state, phase: 'action' as const });
     } else {
       setShowFactionSelect(true);
