@@ -219,7 +219,7 @@ const Index = () => {
     } else if (singleplayerMode) {
       // Start singleplayer game without leaders
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
-      const aiFaction = factions.filter(f => f !== faction)[Math.floor(Math.random() * 3)];
+      const aiFaction = factions[Math.floor(Math.random() * factions.length)];
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, faction, aiName, aiFaction);
       const withPhase = { ...state, phase: 'action' as const };
