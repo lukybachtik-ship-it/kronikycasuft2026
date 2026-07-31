@@ -200,11 +200,13 @@ const Index = () => {
 
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
+    saveLastPlayerName(playerName);
     mp.createRoom(playerName);
   };
 
   const handleJoinRoom = () => {
     if (!playerName.trim() || !joinCode.trim()) return;
+    saveLastPlayerName(playerName);
     mp.joinRoom(playerName, joinCode);
   };
 
