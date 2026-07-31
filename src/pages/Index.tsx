@@ -238,8 +238,7 @@ const Index = () => {
     if (singleplayerMode) {
       // Start singleplayer game with leaders
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
-      const availableFactions = factions.filter(f => f !== selectedFaction);
-      const aiFaction = availableFactions[Math.floor(Math.random() * availableFactions.length)];
+      const aiFaction = factions[Math.floor(Math.random() * factions.length)];
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, selectedFaction, aiName, aiFaction);
       // Pick random AI leader from its faction
