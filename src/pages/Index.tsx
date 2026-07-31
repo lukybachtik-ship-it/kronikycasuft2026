@@ -8,6 +8,7 @@ import { LeaderSelect } from '@/components/game/LeaderSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
 import { CardListDialog } from '@/components/game/CardListDialog';
 import { FactionWins } from '@/components/game/FactionWins';
+import { ChampionBoard } from '@/components/game/ChampionBoard';
 import { GameBoard } from '@/components/game/GameBoard';
 import { EffectType } from '@/components/game/EffectAnimation';
 import { Faction, WIN_TOWER, Card } from '@/game/types';
@@ -1432,6 +1433,7 @@ const Index = () => {
           </Button>
         </div>
 
+        <ChampionBoard />
         {factionsEnabled && <FactionWins />}
       </motion.div>
 
