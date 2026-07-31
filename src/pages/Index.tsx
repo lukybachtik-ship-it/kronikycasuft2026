@@ -219,7 +219,7 @@ const Index = () => {
     } else if (singleplayerMode) {
       // Start singleplayer game without leaders
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
-      const aiFaction = factions.filter(f => f !== faction)[Math.floor(Math.random() * 3)];
+      const aiFaction = factions[Math.floor(Math.random() * factions.length)];
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, faction, aiName, aiFaction);
       const withPhase = { ...state, phase: 'action' as const };
@@ -238,13 +238,14 @@ const Index = () => {
     if (singleplayerMode) {
       // Start singleplayer game with leaders
       const factions: Faction[] = ['romans', 'teutonic', 'papal', 'philosophers'];
-      const availableFactions = factions.filter(f => f !== selectedFaction);
-      const aiFaction = availableFactions[Math.floor(Math.random() * availableFactions.length)];
+      const aiFaction = factions[Math.floor(Math.random() * factions.length)];
       const aiName = AI_NAMES[Math.floor(Math.random() * AI_NAMES.length)];
       const state = createGameState('AI', playerName, selectedFaction, aiName, aiFaction);
-      // Pick random AI leader from its faction
-      const aiLeaders = getLeadersForFaction(aiFaction);
-      const aiLeader = aiLeaders[Math.floor(Math.random() * aiLeaders.length)];
+      // Pick random AI leader from its faction (avoid the exact same leader as the player)
+      const allAiLeaders = getLeadersForFaction(aiFaction);
+      const aiLeaders = allAiLeaders.filter(l => l.id !== leader.id);
+      const pool = aiLeaders.length > 0 ? aiLeaders : allAiLeaders;
+      const aiLeader = pool[Math.floor(Math.random() * pool.length)];
       const withLeaders: GameState = {
         ...state,
         phase: 'action' as const,
