@@ -1,4 +1,4 @@
-import { Card, Faction, GameState, PlayerState, INITIAL_TOWER, INITIAL_WALL, INITIAL_RESOURCES, INITIAL_INCOME, HAND_SIZE, WIN_TOWER } from './types';
+import { Card, Faction, GameState, PlayerState, INITIAL_TOWER, INITIAL_WALL, INITIAL_RESOURCES, INITIAL_INCOME, HAND_SIZE, WIN_TOWER, WIN_RESOURCES } from './types';
 import { getCardsForFaction, getNeutralOnlyDeck, shuffleDeck } from './cards';
 
 export function createPlayerState(name: string, faction: Faction, factionsEnabled: boolean = true): PlayerState {
@@ -135,6 +135,10 @@ export function discardCard(player: PlayerState, cardIndex: number): PlayerState
   return p;
 }
 
+export function totalResources(p: PlayerState): number {
+  return p.materials + p.faith + p.army;
+}
+
 export function checkWinCondition(state: GameState): GameState {
   const s = { ...state };
   if (s.player1.tower <= 0) {
@@ -149,6 +153,12 @@ export function checkWinCondition(state: GameState): GameState {
   } else if (s.player2.tower >= WIN_TOWER) {
     s.winner = 2;
     s.winCondition = 'construction';
+  } else if (totalResources(s.player1) >= WIN_RESOURCES) {
+    s.winner = 1;
+    s.winCondition = 'dominance';
+  } else if (totalResources(s.player2) >= WIN_RESOURCES) {
+    s.winner = 2;
+    s.winCondition = 'dominance';
   }
   return s;
 }

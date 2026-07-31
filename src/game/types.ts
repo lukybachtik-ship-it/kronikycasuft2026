@@ -76,6 +76,7 @@ export const INITIAL_RESOURCES = 10;
 export const INITIAL_INCOME = 2;
 export const HAND_SIZE = 6;
 export const WIN_TOWER = 50;
+export const WIN_RESOURCES = 150;
 
 export const FACTION_INFO: Record<Faction, { name: string; icon: string; description: string; strength: string; weakness: string; comboName: string; comboEffect: string }> = {
   romans: {
