@@ -127,12 +127,45 @@ export type Database = {
           },
         ]
       }
+      player_stats: {
+        Row: {
+          created_at: string
+          games: number
+          id: string
+          name: string
+          name_key: string
+          updated_at: string
+          wins: number
+        }
+        Insert: {
+          created_at?: string
+          games?: number
+          id?: string
+          name: string
+          name_key: string
+          updated_at?: string
+          wins?: number
+        }
+        Update: {
+          created_at?: string
+          games?: number
+          id?: string
+          name?: string
+          name_key?: string
+          updated_at?: string
+          wins?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      record_player_result: {
+        Args: { _name: string; _won: boolean }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
