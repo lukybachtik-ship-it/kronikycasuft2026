@@ -17,7 +17,7 @@ export function ChampionBoard() {
       .select('name, games, wins')
       .order('games', { ascending: false })
       .order('wins', { ascending: false })
-      .limit(5)
+      .limit(3)
       .then(({ data }) => {
         if (data) setRows(data as PlayerStatRow[]);
         setLoading(false);
