@@ -25,6 +25,7 @@ import { getAIDecision, getAIDiscardChoice, getAISpyDiscardChoice, getAIOptional
 import { Leader, getLeaderById, getLeadersForFaction } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
+import { loadLastPlayerName, saveLastPlayerName } from '@/game/playerName';
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' | 'spy_view' |
@@ -49,7 +50,7 @@ export interface PendingAction {
 const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
 
 const Index = () => {
-  const [playerName, setPlayerName] = useState('');
+  const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
   const [joinCode, setJoinCode] = useState('');
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
@@ -199,11 +200,13 @@ const Index = () => {
 
   const handleCreateRoom = () => {
     if (!playerName.trim()) return;
+    saveLastPlayerName(playerName);
     mp.createRoom(playerName);
   };
 
   const handleJoinRoom = () => {
     if (!playerName.trim() || !joinCode.trim()) return;
+    saveLastPlayerName(playerName);
     mp.joinRoom(playerName, joinCode);
   };
 
@@ -273,6 +276,8 @@ const Index = () => {
 
   // === Singleplayer handlers ===
   const handleStartSingleplayer = () => {
+    if (!playerName.trim()) return;
+    saveLastPlayerName(playerName);
     setSingleplayerMode(true);
     setShowDifficultySelect(true);
   };
