@@ -34,7 +34,10 @@ export function FactionWins() {
 
   return (
     <div className="mt-5 pt-4 border-t border-border/30">
-      <p className="font-heading text-xs text-muted-foreground mb-2 text-center">📊 Statistika výher (celkem {total} her)</p>
+      <p className="font-heading text-xs text-muted-foreground mb-1 text-center">📊 Statistika výher (celkem {total} bodů)</p>
+      <p className="font-heading text-[9px] text-muted-foreground/70 mb-2 text-center">
+        Výhra proti živému soupeři = 3 body · výhra proti AI = 1 bod
+      </p>
       <div className="grid grid-cols-4 gap-1">
         {FACTIONS.map(faction => {
           const w = wins[faction] || 0;

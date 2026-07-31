@@ -16,6 +16,7 @@ import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, che
 import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
 import { ALL_CARDS } from '@/game/cards';
+import { getFactionWinIncrement, shouldRecordFactionWin } from '@/game/winStats';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
@@ -99,8 +100,10 @@ const Index = () => {
       });
     }
 
-    // In singleplayer count only human wins (player 1); skip AI wins
-    if (singleplayerMode && newState.winner !== 1) return;
+    // Faction stats are weighted: multiplayer win = 3 points, win over AI = 1 point.
+    // In multiplayer only the winner's client writes, otherwise points would double.
+    if (!shouldRecordFactionWin({ singleplayerMode, winner: newState.winner, myPlayerNumber: myNumber })) return;
+    const increment = getFactionWinIncrement(singleplayerMode);
     const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
     const faction = winnerPlayer.faction;
     if (!faction) return;
@@ -112,7 +115,7 @@ const Index = () => {
     if (!selectErr && data) {
       await supabase
         .from('faction_wins')
-        .update({ wins: (data as any).wins + 1 })
+        .update({ wins: (data as any).wins + increment })
         .eq('faction', faction);
     }
   }, [mp.roomCode, mp.playerNumber, singleplayerMode]);
