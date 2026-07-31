@@ -554,10 +554,14 @@ const Index = () => {
       if (!resolved) {
         console.error('[MP] finalizeTurn exited loop without resolving turn — forcing fallback');
       }
+
+      // Re-check after income was applied — resource dominance (150) can be reached by income
+      newState = checkWinCondition(newState);
     }
 
-    // Record faction win if game just ended (once per room, multiplayer only)
+    // Record faction win + player stats if game just ended (once per game)
     void recordFactionWin(newState);
+
 
     updateActiveGameState(newState);
   }
