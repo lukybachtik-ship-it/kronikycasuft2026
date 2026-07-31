@@ -29,4 +29,4 @@ Pod statistiku výher frakcí přidám krátkou vysvětlující větu, aby hrá�
 
 ## Poznámka
 
-Dosud nasbírané hodnoty ve statistice byly počítané po 1 bodu (a v multiplayeru možná po 2). Pokud chceš, můžu počítadlo při zavedení vážení vynulovat, aby byla data konzistentní — řekni a přidám to.
+Stávající hodnoty ve statistice zůstávají beze změny — počítadlo se **nebude nulovat**. Vážení 3 vs. 1 se uplatní pouze na partie odehrané od nasazení této změny dál.
