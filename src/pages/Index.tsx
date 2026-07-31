@@ -49,7 +49,7 @@ export interface PendingAction {
 const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
 
 const Index = () => {
-  const [playerName, setPlayerName] = useState('');
+  const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
   const [joinCode, setJoinCode] = useState('');
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
