@@ -276,6 +276,8 @@ const Index = () => {
 
   // === Singleplayer handlers ===
   const handleStartSingleplayer = () => {
+    if (!playerName.trim()) return;
+    saveLastPlayerName(playerName);
     setSingleplayerMode(true);
     setShowDifficultySelect(true);
   };
