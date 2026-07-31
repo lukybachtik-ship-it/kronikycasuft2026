@@ -16,6 +16,7 @@ import { applyIncome, canPlayCard, payCardCost, drawToHandSize, discardCard, che
 import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
 import { ALL_CARDS } from '@/game/cards';
+import { getFactionWinIncrement, shouldRecordFactionWin } from '@/game/winStats';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
