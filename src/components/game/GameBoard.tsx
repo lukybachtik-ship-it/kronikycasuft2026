@@ -24,6 +24,7 @@ interface GameBoardProps {
   onSetTrap?: (cardIndex: number) => void;
   effectAnim?: { type: EffectType; target: 'player' | 'opponent' } | null;
   triggeredReaction?: Card | null;
+  triggeredReactionOwner?: 'me' | 'opponent';
   pendingAction?: PendingAction | null;
   onPendingDiscard?: (selectedIndices: number[]) => void;
   onOptionalPayment?: (accepted: boolean) => void;
@@ -35,7 +36,7 @@ interface GameBoardProps {
   onLeaderAutoPlay?: () => void;
 }
 
-export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, pendingAction, onPendingDiscard, onOptionalPayment, onSpyViewDismiss, onUseLeaderAbility, onLeaderResourceChoice, onLeaderCardChoice, onLeaderSpyChoice, onLeaderAutoPlay }: GameBoardProps) {
+export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, onSetTrap, effectAnim, triggeredReaction, triggeredReactionOwner = 'opponent', pendingAction, onPendingDiscard, onOptionalPayment, onSpyViewDismiss, onUseLeaderAbility, onLeaderResourceChoice, onLeaderCardChoice, onLeaderSpyChoice, onLeaderAutoPlay }: GameBoardProps) {
   const me = playerNumber === 1 ? gameState.player1 : gameState.player2;
   const opponent = playerNumber === 1 ? gameState.player2 : gameState.player1;
   const isMyTurn = gameState.currentTurn === playerNumber;
@@ -117,7 +118,9 @@ export function GameBoard({ gameState, playerNumber, onPlayCard, onDiscardCard, 
                 className="mb-1"
               >
                 <div className="border-2 border-faction-reaction/60 rounded px-2 py-1 bg-faction-reaction/10 text-center">
-                  <p className="font-heading text-[9px] sm:text-[10px] text-faction-reaction font-bold">🪤 PAST AKTIVOVÁNA!</p>
+                  <p className="font-heading text-[9px] sm:text-[10px] text-faction-reaction font-bold">
+                    🪤 {triggeredReactionOwner === 'me' ? 'TVÁ PAST AKTIVOVÁNA!' : 'PAST SOUPEŘE AKTIVOVÁNA!'}
+                  </p>
                   <p className="font-heading text-[10px] sm:text-xs text-foreground">{triggeredReaction.name}</p>
                 </div>
               </motion.div>
