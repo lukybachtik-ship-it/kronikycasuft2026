@@ -903,7 +903,9 @@ const Index = () => {
               lastPlayedCard: abilityResult.autoPlayCard,
             };
             aiTurnRef.current = false;
-            updateActiveGameState(checkWinCondition(autoState));
+            const autoChecked = checkWinCondition(autoState);
+            updateActiveGameState(autoChecked);
+            void recordFactionWin(autoChecked);
             return;
           }
         }
