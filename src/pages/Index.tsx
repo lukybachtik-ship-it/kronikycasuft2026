@@ -78,15 +78,27 @@ const Index = () => {
   const mp = useMultiplayer();
   const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
 
-  // Atomically increment faction_wins for the winner, exactly once per finished game.
-  // In singleplayer only human (player 1) wins count; AI wins are skipped.
+  // Record end-of-game stats exactly once per finished game:
+  // - faction_wins for the winning faction (in singleplayer only human wins count)
+  // - player_stats (games/wins) for the local human player
   const recordFactionWin = useCallback(async (newState: GameState) => {
     if (!newState.winner) return;
-    // In singleplayer count only human wins (player 1); skip AI wins
-    if (singleplayerMode && newState.winner !== 1) return;
     const roomKey = mp.roomCode || spGameIdRef.current || 'unknown';
     if (recordedWinRoomsRef.current.has(roomKey)) return;
     recordedWinRoomsRef.current.add(roomKey);
+
+    // Player stats: each client records only its own player, so games aren't double counted
+    const myNumber: 1 | 2 = singleplayerMode ? 1 : mp.playerNumber;
+    const myName = (myNumber === 1 ? newState.player1.name : newState.player2.name)?.trim();
+    if (myName) {
+      await supabase.rpc('record_player_result', {
+        _name: myName,
+        _won: newState.winner === myNumber,
+      });
+    }
+
+    // In singleplayer count only human wins (player 1); skip AI wins
+    if (singleplayerMode && newState.winner !== 1) return;
     const winnerPlayer = newState.winner === 1 ? newState.player1 : newState.player2;
     const faction = winnerPlayer.faction;
     if (!faction) return;
@@ -101,7 +113,8 @@ const Index = () => {
         .update({ wins: (data as any).wins + 1 })
         .eq('faction', faction);
     }
-  }, [mp.roomCode, singleplayerMode]);
+  }, [mp.roomCode, mp.playerNumber, singleplayerMode]);
+
 
   // If admin disables leaders mid-session, force-off
   useEffect(() => {
