@@ -52,6 +52,7 @@ const Index = () => {
   const [joinCode, setJoinCode] = useState('');
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
+  const [triggeredReactionOwner, setTriggeredReactionOwner] = useState<'me' | 'opponent'>('opponent');
   const [selectedFaction, setSelectedFaction] = useState<Faction | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -127,8 +128,9 @@ const Index = () => {
     setTimeout(() => setEffectAnim(null), 800);
   }, []);
 
-  const showReaction = useCallback((card: Card) => {
+  const showReaction = useCallback((card: Card, owner: 'me' | 'opponent') => {
     setTriggeredReaction(card);
+    setTriggeredReactionOwner(owner);
     setTimeout(() => setTriggeredReaction(null), 1500);
   }, []);
 
@@ -605,7 +607,14 @@ const Index = () => {
     player = preReaction.player;
     opponent = preReaction.opponent;
     cancelAttack = preReaction.cancelAttack;
-    if (preReaction.triggered) showReaction(preReaction.triggered);
+    const trapLog: NonNullable<GameState['playLog']> = [];
+    const myKey = (singleplayerMode ? 1 : mp.playerNumber) === 1 ? 'player1' : 'player2';
+    // A trap always belongs to the defender (the player who did NOT play the card)
+    const trapOwnerView: 'me' | 'opponent' = opponentKey === myKey ? 'me' : 'opponent';
+    if (preReaction.triggered) {
+      showReaction(preReaction.triggered, trapOwnerView);
+      trapLog.push({ turn: gs.turnNumber, playerName: opponent.name, cardName: `🪤 ${preReaction.triggered.name}`, cardId: preReaction.triggered.id });
+    }
 
     const activeFlags = {
       halfDamage: !!(gs.halfDamageNextTurn as any)?.[playerKey],
@@ -649,7 +658,13 @@ const Index = () => {
     const postReaction = checkPostReactions(card, player, opponent);
     player = postReaction.player;
     opponent = postReaction.opponent;
-    if (postReaction.triggered) showReaction(postReaction.triggered);
+    if (postReaction.triggered) {
+      showReaction(postReaction.triggered, trapOwnerView);
+      trapLog.push({ turn: gs.turnNumber, playerName: opponent.name, cardName: `🪤 ${postReaction.triggered.name}`, cardId: postReaction.triggered.id });
+    }
+    if (trapLog.length > 0) {
+      gs = { ...gs, playLog: [...(gs.playLog || []), ...trapLog] };
+    }
 
     if (result.opponentDrawToHand) {
       opponent = drawToHandSize(opponent);
@@ -1169,6 +1184,7 @@ const Index = () => {
         onSetTrap={handleSetTrap}
         effectAnim={effectAnim}
         triggeredReaction={triggeredReaction}
+        triggeredReactionOwner={triggeredReactionOwner}
         pendingAction={pendingAction}
         onPendingDiscard={handlePendingDiscard}
         onOptionalPayment={handleOptionalPayment}
