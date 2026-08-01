@@ -312,12 +312,22 @@ const Index = () => {
     }
   };
 
+  // Poškození, které respektuje blok Věže (Relikvie Svatých apod.) pro daný cíl
+  function dmgRespectBlock(target: PlayerState, amount: number, ignoreWall: boolean, blocked: boolean): PlayerState {
+    if (!blocked) return dealDamage(target, amount, ignoreWall);
+    const towerBefore = target.tower;
+    const r = dealDamage(target, amount, false);
+    r.tower = towerBefore;
+    return r;
+  }
+
   // Check BEFORE-effect reactions
   function checkPreReactions(
     opponentReactions: Card[],
     playedCard: Card,
     player: PlayerState,
-    opponent: PlayerState
+    opponent: PlayerState,
+    attackerTowerBlocked: boolean = false
   ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; cancelAttack: boolean; redirectToWall: boolean } {
     let p = { ...player };
     let o = { ...opponent, reactions: [...opponent.reactions] };
@@ -341,11 +351,11 @@ const Index = () => {
           break;
         case 602:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army';
-          if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, 3, false); }
+          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, 3, false, attackerTowerBlocked); }
           break;
         case 603:
           shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack';
-          if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, playedCard.effectValue, false); }
+          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, playedCard.effectValue, false, attackerTowerBlocked); }
           break;
         case 606:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10;
@@ -363,6 +373,7 @@ const Index = () => {
 
     return { player: p, opponent: o, triggered, cancelAttack, redirectToWall };
   }
+
 
   // Check AFTER-effect reactions
   function checkPostReactions(
