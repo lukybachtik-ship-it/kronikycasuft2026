@@ -72,6 +72,18 @@ export function applyCardEffect(
   let effectiveDmg = card.effectValue;
   if (flags.halfDamage && card.effectType === 'attack') effectiveDmg = Math.floor(effectiveDmg / 2);
 
+  // Relikvie Svatých (108) & spol.: soupeř nemůže tento tah útočit na Věž.
+  const towerBlocked = !!flags.cannotAttackTower;
+  const hit = (target: any, dmg: number, ignoreWall: boolean) => {
+    if (towerBlocked) {
+      const towerBefore = target.tower;
+      const r = dealDamage(target, dmg, false);
+      r.tower = towerBefore;
+      return r;
+    }
+    return dealDamage(target, dmg, ignoreWall);
+  };
+
   switch (card.effectType) {
     case 'attack': {
       if (cancelAttack) {
@@ -99,42 +111,42 @@ export function applyCardEffect(
         // Křížová výprava: ÚTOK 8 Zeď. PRŮRAZ 4 Věž
         const wallDmg = flags.halfDamage ? 4 : 8;
         const towerDmg = flags.halfDamage ? 2 : 4;
-        o = dealDamage(o, wallDmg, false);
-        o = dealDamage(o, towerDmg, !flags.redirectToWall);
+        o = hit(o, wallDmg, false);
+        o = hit(o, towerDmg, !flags.redirectToWall);
       } else if (card.id === 107) {
         // Jezdci Apokalypsy: ÚTOK 10 Zeď. PRŮRAZ 5 Věž
         const wallDmg = flags.halfDamage ? 5 : 10;
         const towerDmg = flags.halfDamage ? 2 : 5;
-        o = dealDamage(o, wallDmg, false);
-        o = dealDamage(o, towerDmg, !flags.redirectToWall);
+        o = hit(o, wallDmg, false);
+        o = hit(o, towerDmg, !flags.redirectToWall);
       } else if (card.id === 303) {
         // Danteho Peklo: ÚTOK 12 Zeď. PRŮRAZ 6 Věž
         const wallDmg = flags.halfDamage ? 6 : 12;
         const towerDmg = flags.halfDamage ? 3 : 6;
-        o = dealDamage(o, wallDmg, false);
-        o = dealDamage(o, towerDmg, !flags.redirectToWall);
+        o = hit(o, wallDmg, false);
+        o = hit(o, towerDmg, !flags.redirectToWall);
       } else if (card.id === 309) {
         // Archimédovo zrcadlo: ÚTOK 5 Zeď. PRŮRAZ 2 Věž. Conditional x2
-        o = dealDamage(o, dmg, false);
+        o = hit(o, dmg, false);
         const pierceDmg = flags.halfDamage ? 1 : 2;
-        o = dealDamage(o, pierceDmg, !flags.redirectToWall);
+        o = hit(o, pierceDmg, !flags.redirectToWall);
       } else if (card.id === 316) {
         // Antihmota: ÚTOK 35 (Zeď i Věž). Zeď obou → 0. Věž obou -20
-        o = dealDamage(o, dmg, false);
+        o = hit(o, dmg, false);
         p.wall = 0; o.wall = 0;
         p.tower = Math.max(0, p.tower - 20);
-        o.tower = Math.max(0, o.tower - 20);
+        if (!towerBlocked) o.tower = Math.max(0, o.tower - 20);
       } else if (card.id === 501) {
         // Tamerlán: ÚTOK 40 (Zeď i Věž)
-        o = dealDamage(o, dmg, false);
+        o = hit(o, dmg, false);
       } else if (card.target === 'Vše') {
-        o = dealDamage(o, dmg, false);
+        o = hit(o, dmg, false);
       } else if (card.target === 'Věž') {
         // PRŮRAZ - ignores wall, unless redirected by Zvedací most
-        o = dealDamage(o, dmg, !flags.redirectToWall);
+        o = hit(o, dmg, !flags.redirectToWall);
       } else {
         // Standard ÚTOK - hits wall with overflow
-        o = dealDamage(o, dmg, false);
+        o = hit(o, dmg, false);
       }
 
       // === Side effects by card ID ===
@@ -152,22 +164,22 @@ export function applyCardEffect(
       if (card.id === 501) { p.materialIncome = 0; p.faithIncome = 0; p.armyIncome = 0; } // Příjem reset
       if (card.id === 514) p.armyIncome += 1; // PŘÍJEM +1 Armáda
       if (card.id === 522) o.army = Math.max(0, o.army - 3); // ZTRÁTA 3 Armáda (soupeř)
-      if (card.id === 524 && o.army === 0) { o = dealDamage(o, dmg, !flags.redirectToWall); } // Conditional PRŮRAZ
+      if (card.id === 524 && o.army === 0) { o = hit(o, dmg, !flags.redirectToWall); } // Conditional PRŮRAZ
       if (card.id === 418) p.army -= 5; // OBĚŤ 5 Armády
       if (card.id === 208 && o.wall > 0) p.materials += 5; // PODMÍNKA: Zeď nezničena → ZISK 5
       if (card.id === 526 && o.wall <= 0) setFlags.skipOpponent = 1; // Conditional skip
       if (card.id === 217) o.faith = Math.max(0, o.faith - 1); // ZTRÁTA 1 Víra (soupeř)
       if (card.id === 123 && o.faith > 0) o.faith = Math.max(0, o.faith - 4); // ZTRÁTA 4 Víra (soupeř)
-      if (card.id === 420 && p.wall > 15) o = dealDamage(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall); // PRŮRAZ 5 navíc
-      if (card.id === 422 && (flags.preCostArmy ?? p.army) > 10) o = dealDamage(o, flags.halfDamage ? 4 : 8, false); // ÚTOK 8 navíc (Zeď)
-      if (card.id === 540 && (flags.preCostArmy ?? p.army) > 15) o = dealDamage(o, flags.halfDamage ? 4 : 8, !flags.redirectToWall); // PRŮRAZ 8 navíc
-      if (card.id === 549 && opponent.wall > 10) o = dealDamage(o, flags.halfDamage ? 3 : 6, !flags.redirectToWall); // Trojský kůň: PRŮRAZ +6
+      if (card.id === 420 && p.wall > 15) o = hit(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall); // PRŮRAZ 5 navíc
+      if (card.id === 422 && (flags.preCostArmy ?? p.army) > 10) o = hit(o, flags.halfDamage ? 4 : 8, false); // ÚTOK 8 navíc (Zeď)
+      if (card.id === 540 && (flags.preCostArmy ?? p.army) > 15) o = hit(o, flags.halfDamage ? 4 : 8, !flags.redirectToWall); // PRŮRAZ 8 navíc
+      if (card.id === 549 && opponent.wall > 10) o = hit(o, flags.halfDamage ? 3 : 6, !flags.redirectToWall); // Trojský kůň: PRŮRAZ +6
       if (card.id === 555 && opponent.wall <= effectiveDmg) {
         // Řecký oheň: zničil zeď → PRŮRAZ 5 + ZTRÁTA 3 Armáda
-        o = dealDamage(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall);
+        o = hit(o, flags.halfDamage ? 2 : 5, !flags.redirectToWall);
         o.army = Math.max(0, o.army - 3);
       }
-      if (card.id === 557 && player.wall > 15) o = dealDamage(o, flags.halfDamage ? 2 : 5, false); // Obléhací věž: ÚTOK +5
+      if (card.id === 557 && player.wall > 15) o = hit(o, flags.halfDamage ? 2 : 5, false); // Obléhací věž: ÚTOK +5
       break;
     }
 
