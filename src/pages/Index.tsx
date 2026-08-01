@@ -134,7 +134,7 @@ const Index = () => {
         .update({ wins: (data as any).wins + increment })
         .eq('faction', faction);
     }
-  }, [mp.roomCode, mp.playerNumber, singleplayerMode]);
+  }, [mp.roomCode, mp.playerNumber, singleplayerMode, aiDifficulty, factionsEnabled]);
 
 
   // If admin disables leaders mid-session, force-off
