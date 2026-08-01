@@ -640,7 +640,9 @@ const Index = () => {
 
     // Check pre-reactions
     let cancelAttack = false;
-    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent);
+    // Obránce (majitel pasti) taky nesmí útočit na Věž, pokud je útočník chráněn
+    const attackerTowerBlocked = !!(gs.cannotAttackTower as any)?.[opponentKey];
+    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent, attackerTowerBlocked);
     player = preReaction.player;
     opponent = preReaction.opponent;
     cancelAttack = preReaction.cancelAttack;
