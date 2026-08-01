@@ -27,6 +27,8 @@ import { Leader, getLeaderById, getLeadersForFaction } from '@/game/leaders';
 import { applyTurnStartPassive, applyCardPlayedPassive, applyEndTurnPassive, applyOpponentCardPassive, getLeaderCostDiscount, useLeaderAbility, resolveAbilityInteraction } from '@/game/leaderEffects';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { loadLastPlayerName, saveLastPlayerName } from '@/game/playerName';
+import { checkPreReactions, checkPostReactions } from '@/game/reactions';
+
 
 export interface PendingAction {
   type: 'discard_from_hand' | 'discard_from_drawn' | 'optional_payment' | 'spy_discard' | 'spy_view' |
@@ -312,126 +314,9 @@ const Index = () => {
     }
   };
 
-  // Poškození, které respektuje blok Věže (Relikvie Svatých apod.) pro daný cíl
-  function dmgRespectBlock(target: PlayerState, amount: number, ignoreWall: boolean, blocked: boolean): PlayerState {
-    if (!blocked) return dealDamage(target, amount, ignoreWall);
-    const towerBefore = target.tower;
-    const r = dealDamage(target, amount, false);
-    r.tower = towerBefore;
-    return r;
-  }
-
-  // Check BEFORE-effect reactions
-  function checkPreReactions(
-    opponentReactions: Card[],
-    playedCard: Card,
-    player: PlayerState,
-    opponent: PlayerState,
-    attackerTowerBlocked: boolean = false
-  ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; cancelAttack: boolean; redirectToWall: boolean } {
-    let p = { ...player };
-    let o = { ...opponent, reactions: [...opponent.reactions] };
-    let triggered: Card | null = null;
-    let cancelAttack = false;
-    let redirectToWall = false;
-
-    for (let i = o.reactions.length - 1; i >= 0; i--) {
-      const reaction = o.reactions[i];
-      let shouldTrigger = false;
-
-      switch (reaction.id) {
-        case 601:
-          // Triggers on ANY attack that could damage the tower (direct or overflow)
-          shouldTrigger = playedCard.effectType === 'attack';
-          if (shouldTrigger) {
-            o.wall += 10;
-            // Force attack to go through wall (not bypass it) — local flag only, never mutate the card
-            redirectToWall = true;
-          }
-          break;
-        case 602:
-          shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army';
-          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, 3, false, attackerTowerBlocked); }
-          break;
-        case 603:
-          shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack';
-          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, playedCard.effectValue, false, attackerTowerBlocked); }
-          break;
-        case 606:
-          shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10;
-          if (shouldTrigger) { cancelAttack = true; const stolen = p.army; p.army = 0; o.army += stolen; }
-          break;
-      }
-
-      if (shouldTrigger) {
-        triggered = reaction;
-        o.reactions.splice(i, 1);
-        o.discard = [...o.discard, reaction];
-        break;
-      }
-    }
-
-    return { player: p, opponent: o, triggered, cancelAttack, redirectToWall };
-  }
+  // Logika pastí žije v čistém modulu src/game/reactions.ts (viz testy)
 
 
-  // Check AFTER-effect reactions
-  function checkPostReactions(
-    playedCard: Card,
-    player: PlayerState,
-    opponent: PlayerState,
-    attackerTowerBlocked: boolean = false
-  ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; grantPlayAgain: boolean } {
-    let p = { ...player };
-    let o = { ...opponent, reactions: [...opponent.reactions] };
-    let triggered: Card | null = null;
-    let grantPlayAgain = false;
-
-    for (let i = o.reactions.length - 1; i >= 0; i--) {
-      const reaction = o.reactions[i];
-      let shouldTrigger = false;
-
-      switch (reaction.id) {
-        case 604:
-          shouldTrigger = o.tower < 10;
-          if (shouldTrigger) o.tower += 15;
-          break;
-        case 605:
-          shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0;
-          if (shouldTrigger) p = dmgRespectBlock(p, 8, false, attackerTowerBlocked);
-          break;
-        case 607:
-          shouldTrigger = playedCard.effectType === 'income';
-          if (shouldTrigger) p = dmgRespectBlock(p, 5, true, attackerTowerBlocked);
-          break;
-        case 608:
-          shouldTrigger = playedCard.effectType === 'attack';
-          if (shouldTrigger) { o.army += 5; o.materials += 5; }
-          break;
-        case 609:
-          shouldTrigger = playedCard.effectType === 'special';
-          if (shouldTrigger) { p = dmgRespectBlock(p, 7, false, attackerTowerBlocked); o = dealDamage(o, 7, false); }
-          break;
-
-        case 610:
-          shouldTrigger = o.tower <= 0;
-          if (shouldTrigger) {
-            o.tower = 1;
-            grantPlayAgain = true;
-          }
-          break;
-      }
-
-      if (shouldTrigger) {
-        triggered = reaction;
-        o.reactions.splice(i, 1);
-        o.discard = [...o.discard, reaction];
-        break;
-      }
-    }
-
-    return { player: p, opponent: o, triggered, grantPlayAgain };
-  }
 
   const handleSetTrap = (cardIndex: number) => {
     const gs = activeGameState;
@@ -642,7 +527,7 @@ const Index = () => {
     let cancelAttack = false;
     // Obránce (majitel pasti) taky nesmí útočit na Věž, pokud je útočník chráněn
     const attackerTowerBlocked = !!(gs.cannotAttackTower as any)?.[opponentKey];
-    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent, attackerTowerBlocked);
+    const preReaction = checkPreReactions(card, player, opponent, attackerTowerBlocked);
     player = preReaction.player;
     opponent = preReaction.opponent;
     cancelAttack = preReaction.cancelAttack;
@@ -668,7 +553,7 @@ const Index = () => {
     opponent = result.opponent;
     let playAgain = result.playAgain;
     let drawExtra = result.drawExtra;
-    const skipTurnsToAdd = result.skipTurnsToAdd;
+    let skipTurnsToAdd = result.skipTurnsToAdd;
 
     // Apply leader passive: karta_zahrana (for the player who played the card)
     if (gs.leadersEnabled && player.leaderId) {
@@ -707,6 +592,10 @@ const Index = () => {
     if (postReaction.triggered) {
       showReaction(postReaction.triggered, trapOwnerView);
       trapLog.push({ turn: gs.turnNumber, playerName: opponent.name, cardName: `🪤 ${postReaction.triggered.name}`, cardId: postReaction.triggered.id });
+    }
+    // Časová kapsa (610): majitel pasti hraje tah navíc → útočník jeden tah stojí
+    if (postReaction.grantPlayAgain) {
+      skipTurnsToAdd += 1;
     }
     if (trapLog.length > 0) {
       gs = { ...gs, playLog: [...(gs.playLog || []), ...trapLog] };
