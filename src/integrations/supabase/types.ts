@@ -266,6 +266,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      record_match_log: {
+        Args: { _match: Json; _plays: Json }
+        Returns: undefined
+      }
       record_player_result: {
         Args: { _name: string; _won: boolean }
         Returns: undefined
