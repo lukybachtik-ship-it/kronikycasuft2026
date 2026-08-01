@@ -19,7 +19,6 @@ function findCard(id: number): Card {
   return c;
 }
 
-const armyAttack = findCard(103) ?? null; // fallback below if not attack
 function anyCard(pred: (c: Card) => boolean): Card {
   const c = ALL_CARDS.find(c => !c.isReaction && pred(c));
   if (!c) throw new Error('no matching card');
