@@ -97,29 +97,20 @@ export async function saveMatchLog(params: BuildMatchLogParams): Promise<boolean
   try {
     const { match, plays } = buildMatchLog(params);
 
-    const { data, error } = await supabase
-      .from('match_logs')
-      .insert(match as any)
-      .select('id')
-      .single();
+    // Written through a security-definer function: clients may write logs but never read them.
+    const { error } = await supabase.rpc('record_match_log' as any, {
+      _match: match as any,
+      _plays: plays as any,
+    });
 
-    if (error || !data) {
-      console.warn('[matchLog] failed to insert match', error);
+    if (error) {
+      console.warn('[matchLog] failed to record match log', error);
       return false;
     }
-
-    if (plays.length > 0) {
-      const rows = plays.map(p => ({ ...p, match_id: (data as any).id }));
-      const { error: playsErr } = await supabase.from('match_card_plays').insert(rows as any);
-      if (playsErr) {
-        console.warn('[matchLog] failed to insert card plays', playsErr);
-        return false;
-      }
-    }
-
     return true;
   } catch (e) {
     console.warn('[matchLog] unexpected error', e);
     return false;
   }
 }
+
