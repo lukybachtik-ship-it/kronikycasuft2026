@@ -553,7 +553,7 @@ const Index = () => {
     opponent = result.opponent;
     let playAgain = result.playAgain;
     let drawExtra = result.drawExtra;
-    const skipTurnsToAdd = result.skipTurnsToAdd;
+    let skipTurnsToAdd = result.skipTurnsToAdd;
 
     // Apply leader passive: karta_zahrana (for the player who played the card)
     if (gs.leadersEnabled && player.leaderId) {
