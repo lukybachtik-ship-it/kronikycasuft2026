@@ -312,12 +312,22 @@ const Index = () => {
     }
   };
 
+  // Poškození, které respektuje blok Věže (Relikvie Svatých apod.) pro daný cíl
+  function dmgRespectBlock(target: PlayerState, amount: number, ignoreWall: boolean, blocked: boolean): PlayerState {
+    if (!blocked) return dealDamage(target, amount, ignoreWall);
+    const towerBefore = target.tower;
+    const r = dealDamage(target, amount, false);
+    r.tower = towerBefore;
+    return r;
+  }
+
   // Check BEFORE-effect reactions
   function checkPreReactions(
     opponentReactions: Card[],
     playedCard: Card,
     player: PlayerState,
-    opponent: PlayerState
+    opponent: PlayerState,
+    attackerTowerBlocked: boolean = false
   ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; cancelAttack: boolean; redirectToWall: boolean } {
     let p = { ...player };
     let o = { ...opponent, reactions: [...opponent.reactions] };
@@ -341,11 +351,11 @@ const Index = () => {
           break;
         case 602:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.resourceType === 'army';
-          if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, 3, false); }
+          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, 3, false, attackerTowerBlocked); }
           break;
         case 603:
           shouldTrigger = playedCard.resourceType === 'faith' && playedCard.effectType === 'attack';
-          if (shouldTrigger) { cancelAttack = true; p = dealDamage(p, playedCard.effectValue, false); }
+          if (shouldTrigger) { cancelAttack = true; p = dmgRespectBlock(p, playedCard.effectValue, false, attackerTowerBlocked); }
           break;
         case 606:
           shouldTrigger = playedCard.effectType === 'attack' && playedCard.effectValue > 10;
@@ -364,11 +374,13 @@ const Index = () => {
     return { player: p, opponent: o, triggered, cancelAttack, redirectToWall };
   }
 
+
   // Check AFTER-effect reactions
   function checkPostReactions(
     playedCard: Card,
     player: PlayerState,
-    opponent: PlayerState
+    opponent: PlayerState,
+    attackerTowerBlocked: boolean = false
   ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; grantPlayAgain: boolean } {
     let p = { ...player };
     let o = { ...opponent, reactions: [...opponent.reactions] };
@@ -386,11 +398,11 @@ const Index = () => {
           break;
         case 605:
           shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0;
-          if (shouldTrigger) p = dealDamage(p, 8, false);
+          if (shouldTrigger) p = dmgRespectBlock(p, 8, false, attackerTowerBlocked);
           break;
         case 607:
           shouldTrigger = playedCard.effectType === 'income';
-          if (shouldTrigger) p = dealDamage(p, 5, true);
+          if (shouldTrigger) p = dmgRespectBlock(p, 5, true, attackerTowerBlocked);
           break;
         case 608:
           shouldTrigger = playedCard.effectType === 'attack';
@@ -398,8 +410,9 @@ const Index = () => {
           break;
         case 609:
           shouldTrigger = playedCard.effectType === 'special';
-          if (shouldTrigger) { p = dealDamage(p, 7, false); o = dealDamage(o, 7, false); }
+          if (shouldTrigger) { p = dmgRespectBlock(p, 7, false, attackerTowerBlocked); o = dealDamage(o, 7, false); }
           break;
+
         case 610:
           shouldTrigger = o.tower <= 0;
           if (shouldTrigger) {
@@ -627,7 +640,9 @@ const Index = () => {
 
     // Check pre-reactions
     let cancelAttack = false;
-    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent);
+    // Obránce (majitel pasti) taky nesmí útočit na Věž, pokud je útočník chráněn
+    const attackerTowerBlocked = !!(gs.cannotAttackTower as any)?.[opponentKey];
+    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent, attackerTowerBlocked);
     player = preReaction.player;
     opponent = preReaction.opponent;
     cancelAttack = preReaction.cancelAttack;
@@ -686,7 +701,7 @@ const Index = () => {
       opponent.leaderPassiveStacks = oppPassive.leaderState.passiveStacks;
     }
 
-    const postReaction = checkPostReactions(card, player, opponent);
+    const postReaction = checkPostReactions(card, player, opponent, attackerTowerBlocked);
     player = postReaction.player;
     opponent = postReaction.opponent;
     if (postReaction.triggered) {
