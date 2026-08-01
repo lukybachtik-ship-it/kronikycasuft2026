@@ -593,6 +593,10 @@ const Index = () => {
       showReaction(postReaction.triggered, trapOwnerView);
       trapLog.push({ turn: gs.turnNumber, playerName: opponent.name, cardName: `🪤 ${postReaction.triggered.name}`, cardId: postReaction.triggered.id });
     }
+    // Časová kapsa (610): majitel pasti hraje tah navíc → útočník jeden tah stojí
+    if (postReaction.grantPlayAgain) {
+      skipTurnsToAdd += 1;
+    }
     if (trapLog.length > 0) {
       gs = { ...gs, playLog: [...(gs.playLog || []), ...trapLog] };
     }
