@@ -102,6 +102,20 @@ const Index = () => {
       });
     }
 
+    // Match log for balance analysis. In multiplayer only the winner's client writes,
+    // otherwise the same match would be stored twice.
+    if (singleplayerMode || newState.winner === myNumber) {
+      void saveMatchLog({
+        state: newState,
+        gameKey: roomKey,
+        singleplayerMode,
+        aiDifficulty,
+        roomCode: mp.roomCode,
+        factionsEnabled,
+      });
+    }
+
+
     // Faction stats are weighted: multiplayer win = 3 points, win over AI = 1 point.
     // In multiplayer only the winner's client writes, otherwise points would double.
     if (!shouldRecordFactionWin({ singleplayerMode, winner: newState.winner, myPlayerNumber: myNumber })) return;
