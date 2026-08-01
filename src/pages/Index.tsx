@@ -527,7 +527,7 @@ const Index = () => {
     let cancelAttack = false;
     // Obránce (majitel pasti) taky nesmí útočit na Věž, pokud je útočník chráněn
     const attackerTowerBlocked = !!(gs.cannotAttackTower as any)?.[opponentKey];
-    const preReaction = checkPreReactions(opponent.reactions, card, player, opponent, attackerTowerBlocked);
+    const preReaction = checkPreReactions(card, player, opponent, attackerTowerBlocked);
     player = preReaction.player;
     opponent = preReaction.opponent;
     cancelAttack = preReaction.cancelAttack;
