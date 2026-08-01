@@ -17,6 +17,7 @@ import { GameCard } from '@/components/game/GameCard';
 import { applyCardEffect } from '@/game/cardEffects';
 import { ALL_CARDS } from '@/game/cards';
 import { getFactionWinIncrement, shouldRecordFactionWin } from '@/game/winStats';
+import { saveMatchLog } from '@/game/matchLog';
 import type { GameState, PlayerState } from '@/game/types';
 import { useMultiplayer } from '@/hooks/useMultiplayer';
 import { playCardSound, playAttackSound, playComboSound, playDefenseSound, playIncomeSound } from '@/game/sounds';
@@ -101,6 +102,20 @@ const Index = () => {
       });
     }
 
+    // Match log for balance analysis. In multiplayer only the winner's client writes,
+    // otherwise the same match would be stored twice.
+    if (singleplayerMode || newState.winner === myNumber) {
+      void saveMatchLog({
+        state: newState,
+        gameKey: roomKey,
+        singleplayerMode,
+        aiDifficulty,
+        roomCode: mp.roomCode,
+        factionsEnabled,
+      });
+    }
+
+
     // Faction stats are weighted: multiplayer win = 3 points, win over AI = 1 point.
     // In multiplayer only the winner's client writes, otherwise points would double.
     if (!shouldRecordFactionWin({ singleplayerMode, winner: newState.winner, myPlayerNumber: myNumber })) return;
@@ -119,7 +134,7 @@ const Index = () => {
         .update({ wins: (data as any).wins + increment })
         .eq('faction', faction);
     }
-  }, [mp.roomCode, mp.playerNumber, singleplayerMode]);
+  }, [mp.roomCode, mp.playerNumber, singleplayerMode, aiDifficulty, factionsEnabled]);
 
 
   // If admin disables leaders mid-session, force-off
