@@ -127,6 +127,110 @@ export type Database = {
           },
         ]
       }
+      match_card_plays: {
+        Row: {
+          card_id: number
+          card_name: string
+          created_at: string
+          id: string
+          match_id: string
+          play_index: number
+          player_faction: string | null
+          player_name: string | null
+          player_number: number | null
+          player_won: boolean
+          turn: number
+        }
+        Insert: {
+          card_id: number
+          card_name: string
+          created_at?: string
+          id?: string
+          match_id: string
+          play_index: number
+          player_faction?: string | null
+          player_name?: string | null
+          player_number?: number | null
+          player_won?: boolean
+          turn: number
+        }
+        Update: {
+          card_id?: number
+          card_name?: string
+          created_at?: string
+          id?: string
+          match_id?: string
+          play_index?: number
+          player_faction?: string | null
+          player_name?: string | null
+          player_number?: number | null
+          player_won?: boolean
+          turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_card_plays_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "match_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_logs: {
+        Row: {
+          ai_difficulty: string | null
+          created_at: string
+          factions_enabled: boolean
+          game_key: string
+          id: string
+          leaders_enabled: boolean
+          mode: string
+          player1_faction: string | null
+          player1_name: string | null
+          player2_faction: string | null
+          player2_name: string | null
+          room_code: string | null
+          turns: number | null
+          win_condition: string | null
+          winner: number | null
+        }
+        Insert: {
+          ai_difficulty?: string | null
+          created_at?: string
+          factions_enabled?: boolean
+          game_key: string
+          id?: string
+          leaders_enabled?: boolean
+          mode: string
+          player1_faction?: string | null
+          player1_name?: string | null
+          player2_faction?: string | null
+          player2_name?: string | null
+          room_code?: string | null
+          turns?: number | null
+          win_condition?: string | null
+          winner?: number | null
+        }
+        Update: {
+          ai_difficulty?: string | null
+          created_at?: string
+          factions_enabled?: boolean
+          game_key?: string
+          id?: string
+          leaders_enabled?: boolean
+          mode?: string
+          player1_faction?: string | null
+          player1_name?: string | null
+          player2_faction?: string | null
+          player2_name?: string | null
+          room_code?: string | null
+          turns?: number | null
+          win_condition?: string | null
+          winner?: number | null
+        }
+        Relationships: []
+      }
       player_stats: {
         Row: {
           created_at: string
