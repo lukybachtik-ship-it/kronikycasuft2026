@@ -291,11 +291,12 @@ describe('pasti — obecná pravidla', () => {
       const trap = findCard(id);
       expect(trap.isReaction).toBe(true);
       const cards = [attackArmy, attackFaith, attackBig, incomeCard, specialCard, defenseCard];
-      const anyTrigger = cards.some(c => {
-        const pre = checkPreReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: 0, wall: 0 }));
-        const post = checkPostReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: 0, wall: 0 }));
+      const towers = [0, 5];
+      const anyTrigger = cards.some(c => towers.some(t => {
+        const pre = checkPreReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: t, wall: 0 }));
+        const post = checkPostReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: t, wall: 0 }));
         return pre.triggered !== null || post.triggered !== null;
-      });
+      }));
       expect(anyTrigger, `past ${id} se nikdy nespustí`).toBe(true);
     }
   });
