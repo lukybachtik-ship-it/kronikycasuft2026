@@ -379,7 +379,8 @@ const Index = () => {
   function checkPostReactions(
     playedCard: Card,
     player: PlayerState,
-    opponent: PlayerState
+    opponent: PlayerState,
+    attackerTowerBlocked: boolean = false
   ): { player: PlayerState; opponent: PlayerState; triggered: Card | null; grantPlayAgain: boolean } {
     let p = { ...player };
     let o = { ...opponent, reactions: [...opponent.reactions] };
@@ -397,11 +398,11 @@ const Index = () => {
           break;
         case 605:
           shouldTrigger = playedCard.effectType === 'attack' && o.wall <= 0;
-          if (shouldTrigger) p = dealDamage(p, 8, false);
+          if (shouldTrigger) p = dmgRespectBlock(p, 8, false, attackerTowerBlocked);
           break;
         case 607:
           shouldTrigger = playedCard.effectType === 'income';
-          if (shouldTrigger) p = dealDamage(p, 5, true);
+          if (shouldTrigger) p = dmgRespectBlock(p, 5, true, attackerTowerBlocked);
           break;
         case 608:
           shouldTrigger = playedCard.effectType === 'attack';
@@ -409,8 +410,9 @@ const Index = () => {
           break;
         case 609:
           shouldTrigger = playedCard.effectType === 'special';
-          if (shouldTrigger) { p = dealDamage(p, 7, false); o = dealDamage(o, 7, false); }
+          if (shouldTrigger) { p = dmgRespectBlock(p, 7, false, attackerTowerBlocked); o = dealDamage(o, 7, false); }
           break;
+
         case 610:
           shouldTrigger = o.tower <= 0;
           if (shouldTrigger) {
