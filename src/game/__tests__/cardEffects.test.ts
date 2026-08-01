@@ -1008,6 +1008,6 @@ describe('Relikvie Svatých — soupeř nemůže útočit na Věž', () => {
   it('bez flagu Katapulta prorazí do Věže', () => {
     const card = { id: 422, effectType: 'attack', effectValue: 6, target: 'Věž', specialRule: 'PRŮRAZ 6. PODMÍNKA: Armáda > 10 → ÚTOK 8 navíc (Zeď)', resourceType: 'army' };
     const r = applyCardEffect(card as any, mk(), mk(), false, {});
-    expect(r.opponent.tower).toBe(14);
+    expect(r.opponent.tower).toBe(11);
   });
 });
