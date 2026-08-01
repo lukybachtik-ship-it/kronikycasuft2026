@@ -885,7 +885,10 @@ const Index = () => {
 
     const nextTurn = activePlayerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null };
+    // Odhozením hráč spotřebuje svůj tah → jednorázové debuffy na něj vyprší
+    const clearedCannotAttack = { ...(gs.cannotAttackTower || { player1: false, player2: false }), [currentPlayer]: false };
+    const clearedHalfDamage = { ...(gs.halfDamageNextTurn || { player1: false, player2: false }), [currentPlayer]: false };
+    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null, cannotAttackTower: clearedCannotAttack as any, halfDamageNextTurn: clearedHalfDamage as any };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
