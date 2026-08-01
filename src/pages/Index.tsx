@@ -923,7 +923,11 @@ const Index = () => {
         if (abilityResult.autoPlayCard) {
           const autoIdx = ai.hand.findIndex(c => c.id === abilityResult.autoPlayCard!.id);
           if (autoIdx >= 0) {
-            const autoResult = applyCardEffect(abilityResult.autoPlayCard, ai, human, false, {});
+            const autoResult = applyCardEffect(abilityResult.autoPlayCard, ai, human, false, {
+              halfDamage: !!(gs.halfDamageNextTurn as any)?.player2,
+              cannotAttackTower: !!(gs.cannotAttackTower as any)?.player2,
+              towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.player1,
+            });
             const autoState: GameState = {
               ...currentGs,
               player2: { ...autoResult.player, leaderAbilityUsed: true },
