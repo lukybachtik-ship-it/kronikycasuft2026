@@ -664,7 +664,14 @@ const Index = () => {
       player.leaderPassiveStacks = passiveResult.leaderState.passiveStacks;
       // Apply bonus damage from leader
       if (passiveResult.bonusDamage > 0 && !cancelAttack) {
-        opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+        // Respektuj blok Věže (Relikvie Svatých / Zvedací most)
+        if (activeFlags.cannotAttackTower || activeFlags.redirectToWall) {
+          const towerBefore = opponent.tower;
+          opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+          opponent.tower = towerBefore;
+        } else {
+          opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+        }
       }
       if (passiveResult.extraDraw > 0) {
         drawExtra += passiveResult.extraDraw;
