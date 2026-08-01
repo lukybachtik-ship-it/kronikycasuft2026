@@ -701,7 +701,7 @@ const Index = () => {
       opponent.leaderPassiveStacks = oppPassive.leaderState.passiveStacks;
     }
 
-    const postReaction = checkPostReactions(card, player, opponent);
+    const postReaction = checkPostReactions(card, player, opponent, attackerTowerBlocked);
     player = postReaction.player;
     opponent = postReaction.opponent;
     if (postReaction.triggered) {
