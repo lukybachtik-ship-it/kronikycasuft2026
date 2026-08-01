@@ -664,7 +664,14 @@ const Index = () => {
       player.leaderPassiveStacks = passiveResult.leaderState.passiveStacks;
       // Apply bonus damage from leader
       if (passiveResult.bonusDamage > 0 && !cancelAttack) {
-        opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+        // Respektuj blok Věže (Relikvie Svatých / Zvedací most)
+        if (activeFlags.cannotAttackTower || activeFlags.redirectToWall) {
+          const towerBefore = opponent.tower;
+          opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+          opponent.tower = towerBefore;
+        } else {
+          opponent = dealDamage(opponent, passiveResult.bonusDamage, false);
+        }
       }
       if (passiveResult.extraDraw > 0) {
         drawExtra += passiveResult.extraDraw;
@@ -878,7 +885,10 @@ const Index = () => {
 
     const nextTurn = activePlayerNumber === 1 ? 2 : 1;
     const nextPlayerKey = nextTurn === 1 ? 'player1' : 'player2';
-    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null };
+    // Odhozením hráč spotřebuje svůj tah → jednorázové debuffy na něj vyprší
+    const clearedCannotAttack = { ...(gs.cannotAttackTower || { player1: false, player2: false }), [currentPlayer]: false };
+    const clearedHalfDamage = { ...(gs.halfDamageNextTurn || { player1: false, player2: false }), [currentPlayer]: false };
+    let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null, cannotAttackTower: clearedCannotAttack as any, halfDamageNextTurn: clearedHalfDamage as any };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
 
@@ -916,7 +926,11 @@ const Index = () => {
         if (abilityResult.autoPlayCard) {
           const autoIdx = ai.hand.findIndex(c => c.id === abilityResult.autoPlayCard!.id);
           if (autoIdx >= 0) {
-            const autoResult = applyCardEffect(abilityResult.autoPlayCard, ai, human, false, {});
+            const autoResult = applyCardEffect(abilityResult.autoPlayCard, ai, human, false, {
+              halfDamage: !!(gs.halfDamageNextTurn as any)?.player2,
+              cannotAttackTower: !!(gs.cannotAttackTower as any)?.player2,
+              towerImmuneFaith: !!(gs.towerImmuneFaith as any)?.player1,
+            });
             const autoState: GameState = {
               ...currentGs,
               player2: { ...autoResult.player, leaderAbilityUsed: true },

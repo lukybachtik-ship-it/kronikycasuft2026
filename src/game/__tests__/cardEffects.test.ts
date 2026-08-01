@@ -1011,3 +1011,32 @@ describe('Relikvie Svatých — soupeř nemůže útočit na Věž', () => {
     expect(r.opponent.tower).toBe(11);
   });
 });
+
+describe('Zvedací most (601) — útok jde celý do Zdi', () => {
+  const mk = (over: any = {}) => ({
+    tower: 20, wall: 5, materials: 10, faith: 10, army: 20,
+    materialIncome: 2, faithIncome: 2, armyIncome: 2,
+    hand: [], deck: [], discard: [], reactions: [], comboCounter: 0, lastFactionPlayed: null,
+    name: 'X', faction: 'romans', ...over,
+  });
+
+  it('běžný ÚTOK nesmí přetéct do Věže při redirectToWall', () => {
+    const card = { id: 999, effectType: 'attack', effectValue: 12, target: 'Zeď', specialRule: 'ÚTOK 12', resourceType: 'army' };
+    const r = applyCardEffect(card as any, mk(), mk({ wall: 5 }), false, { redirectToWall: true });
+    expect(r.opponent.wall).toBe(0);
+    expect(r.opponent.tower).toBe(20);
+  });
+
+  it('PRŮRAZ nesmí ubrat Věž při redirectToWall', () => {
+    const card = { id: 998, effectType: 'attack', effectValue: 6, target: 'Věž', specialRule: 'PRŮRAZ 6', resourceType: 'army' };
+    const r = applyCardEffect(card as any, mk(), mk({ wall: 5 }), false, { redirectToWall: true });
+    expect(r.opponent.tower).toBe(20);
+    expect(r.opponent.wall).toBe(0);
+  });
+
+  it('bez pasti útok přeteče do Věže', () => {
+    const card = { id: 999, effectType: 'attack', effectValue: 12, target: 'Zeď', specialRule: 'ÚTOK 12', resourceType: 'army' };
+    const r = applyCardEffect(card as any, mk(), mk({ wall: 5 }), false, {});
+    expect(r.opponent.tower).toBe(13);
+  });
+});

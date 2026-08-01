@@ -73,7 +73,8 @@ export function applyCardEffect(
   if (flags.halfDamage && card.effectType === 'attack') effectiveDmg = Math.floor(effectiveDmg / 2);
 
   // Relikvie Svatých (108) & spol.: soupeř nemůže tento tah útočit na Věž.
-  const towerBlocked = !!flags.cannotAttackTower;
+  // Zvedací most (601): útok jde celý do Zdi — ani průraz, ani přetečení nesmí ubrat Věž.
+  const towerBlocked = !!flags.cannotAttackTower || !!flags.redirectToWall;
   const hit = (target: any, dmg: number, ignoreWall: boolean) => {
     if (towerBlocked) {
       const towerBefore = target.tower;
