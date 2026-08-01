@@ -989,3 +989,25 @@ describe('Reaction cards (601-610)', () => {
     expect(canPlayCard(makePlayer({ faith: 3 }), card)).toBe(false);
   });
 });
+
+describe('Relikvie Svatých — soupeř nemůže útočit na Věž', () => {
+  const mk = (over: any = {}) => ({
+    tower: 20, wall: 5, materials: 10, faith: 10, army: 20,
+    materialIncome: 2, faithIncome: 2, armyIncome: 2,
+    hand: [], deck: [], discard: [], reactions: [], comboCounter: 0, lastFactionPlayed: null,
+    name: 'X', faction: 'romans', ...over,
+  });
+
+  it('Katapulta (PRŮRAZ) nesmí ubrat Věž, poškodí jen Zeď', () => {
+    const card = { id: 422, effectType: 'attack', effectValue: 6, target: 'Věž', specialRule: 'PRŮRAZ 6. PODMÍNKA: Armáda > 10 → ÚTOK 8 navíc (Zeď)', resourceType: 'army' };
+    const r = applyCardEffect(card as any, mk(), mk(), false, { cannotAttackTower: true });
+    expect(r.opponent.tower).toBe(20);
+    expect(r.opponent.wall).toBe(0);
+  });
+
+  it('bez flagu Katapulta prorazí do Věže', () => {
+    const card = { id: 422, effectType: 'attack', effectValue: 6, target: 'Věž', specialRule: 'PRŮRAZ 6. PODMÍNKA: Armáda > 10 → ÚTOK 8 navíc (Zeď)', resourceType: 'army' };
+    const r = applyCardEffect(card as any, mk(), mk(), false, {});
+    expect(r.opponent.tower).toBe(11);
+  });
+});
