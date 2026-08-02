@@ -26,6 +26,14 @@ export interface MatchCardPlayRow {
   player_number: number | null;
   player_faction: string | null;
   player_won: boolean;
+  self_tower_before: number | null;
+  self_wall_before: number | null;
+  self_tower_after: number | null;
+  self_wall_after: number | null;
+  opp_tower_before: number | null;
+  opp_wall_before: number | null;
+  opp_tower_after: number | null;
+  opp_wall_after: number | null;
 }
 
 export interface BuildMatchLogParams {
@@ -83,6 +91,14 @@ export function buildMatchLog(params: BuildMatchLogParams): {
       player_number: playerNumber,
       player_faction: factionsEnabled ? (faction ?? null) : null,
       player_won: playerNumber !== null && state.winner === playerNumber,
+      self_tower_before: entry.selfTowerBefore ?? null,
+      self_wall_before: entry.selfWallBefore ?? null,
+      self_tower_after: entry.selfTowerAfter ?? null,
+      self_wall_after: entry.selfWallAfter ?? null,
+      opp_tower_before: entry.oppTowerBefore ?? null,
+      opp_wall_before: entry.oppWallBefore ?? null,
+      opp_tower_after: entry.oppTowerAfter ?? null,
+      opp_wall_after: entry.oppWallAfter ?? null,
     };
   });
 

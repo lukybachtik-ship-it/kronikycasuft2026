@@ -95,6 +95,52 @@ describe('buildMatchLog', () => {
     expect(plays.every(p => p.player_faction === null)).toBe(true);
   });
 
+  it('records wall/tower snapshots before and after a card', () => {
+    const { plays } = buildMatchLog({
+      state: makeState({
+        playLog: [
+          {
+            turn: 4,
+            playerName: 'Marek',
+            cardName: 'Katapulta',
+            cardId: 120,
+            selfTowerBefore: 20,
+            selfWallBefore: 8,
+            selfTowerAfter: 20,
+            selfWallAfter: 8,
+            oppTowerBefore: 18,
+            oppWallBefore: 5,
+            oppTowerAfter: 12,
+            oppWallAfter: 0,
+          },
+        ],
+      }),
+      gameKey: 'AB12',
+      singleplayerMode: false,
+      roomCode: 'AB12',
+      factionsEnabled: true,
+    });
+    expect(plays[0]).toMatchObject({
+      self_tower_before: 20,
+      self_wall_before: 8,
+      opp_tower_before: 18,
+      opp_wall_before: 5,
+      opp_tower_after: 12,
+      opp_wall_after: 0,
+    });
+  });
+
+  it('leaves snapshots empty for legacy log entries', () => {
+    const { plays } = buildMatchLog({
+      state: makeState(),
+      gameKey: 'AB12',
+      singleplayerMode: false,
+      factionsEnabled: true,
+    });
+    expect(plays[0].self_tower_before).toBeNull();
+    expect(plays[0].opp_wall_after).toBeNull();
+  });
+
   it('handles an empty play log', () => {
     const { plays } = buildMatchLog({
       state: makeState({ playLog: [] }),

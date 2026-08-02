@@ -383,9 +383,24 @@ const Index = () => {
 
     if (setFlags.towerMinimum1 && player.tower < 1) player.tower = 1;
 
+    const beforeSelf = gameState[playerKey];
+    const beforeOpp = gameState[opponentKey];
     const newLog = [
       ...(gameState.playLog || []),
-      { turn: gameState.turnNumber, playerName: player.name, cardName: card.name, cardId: card.id },
+      {
+        turn: gameState.turnNumber,
+        playerName: player.name,
+        cardName: card.name,
+        cardId: card.id,
+        selfTowerBefore: beforeSelf?.tower,
+        selfWallBefore: beforeSelf?.wall,
+        selfTowerAfter: player.tower,
+        selfWallAfter: player.wall,
+        oppTowerBefore: beforeOpp?.tower,
+        oppWallBefore: beforeOpp?.wall,
+        oppTowerAfter: opponent.tower,
+        oppWallAfter: opponent.wall,
+      },
     ];
 
     let newState: GameState = {

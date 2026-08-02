@@ -54,7 +54,21 @@ export interface GameState {
   halfDamageNextTurn?: { player1: boolean; player2: boolean };
   towerImmuneFaith?: { player1: boolean; player2: boolean };
   cannotAttackTower?: { player1: boolean; player2: boolean };
-  playLog?: Array<{ turn: number; playerName: string; cardName: string; cardId: number }>;
+  playLog?: Array<{
+    turn: number;
+    playerName: string;
+    cardName: string;
+    cardId: number;
+    /** Stav Zdi/Věže hráče a soupeře před a po zahrání karty (pro analýzu balancu) */
+    selfTowerBefore?: number;
+    selfWallBefore?: number;
+    selfTowerAfter?: number;
+    selfWallAfter?: number;
+    oppTowerBefore?: number;
+    oppWallBefore?: number;
+    oppTowerAfter?: number;
+    oppWallAfter?: number;
+  }>;
   leadersEnabled?: boolean;
   factionsEnabled?: boolean;
   revealedTopCard?: Card | null; // Alexander VI passive
