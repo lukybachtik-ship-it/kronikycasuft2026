@@ -222,10 +222,18 @@ describe('blok Věže – přetečení se zahazuje', () => {
   });
 
   it('Zvedací most (redirectToWall): PRŮRAZ jde do Zdi, přetečení se zahodí', () => {
-    const o = makePlayer({ wall: 8, tower: 20 });
+    // Zeď 15 > 10 → PRŮRAZ 6 + 6, obojí přesměrováno do Zdi
+    const o = makePlayer({ wall: 15, tower: 20 });
     const r = applyCardEffect(toInput(findCard(549)), makePlayer(), o, false, { redirectToWall: true });
     expect(r.opponent.tower).toBe(20);
-    expect(r.opponent.wall).toBe(0); // 6 + 6 do Zdi 8
+    expect(r.opponent.wall).toBe(3);
+  });
+
+  it('Zvedací most: přetečení nad Zeď nesmí ubrat Věž', () => {
+    const o = makePlayer({ wall: 4, tower: 20 });
+    const r = applyCardEffect(toInput(findCard(103)), makePlayer(), o, false, { redirectToWall: true });
+    expect(r.opponent.wall).toBe(0);
+    expect(r.opponent.tower).toBe(20);
   });
 });
 
