@@ -339,8 +339,11 @@ const Index = () => {
     let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+    newState = checkWinCondition(newState);
 
     updateActiveGameState(newState);
+    void recordFactionWin(newState);
+
   };
 
   // Finalize the turn after all effects and choices are resolved
