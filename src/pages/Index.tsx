@@ -813,8 +813,11 @@ const Index = () => {
     let newState: GameState = { ...gs, [currentPlayer]: player, lastPlayedCard: null, cannotAttackTower: clearedCannotAttack as any, halfDamageNextTurn: clearedHalfDamage as any };
     const nextPlayer = applyIncome({ ...newState[nextPlayerKey] });
     newState = { ...newState, [nextPlayerKey]: nextPlayer, currentTurn: nextTurn as 1 | 2, phase: 'action', turnNumber: newState.turnNumber + 1 };
+    newState = checkWinCondition(newState);
 
     updateActiveGameState(newState);
+    void recordFactionWin(newState);
+
   };
 
   // === AI Turn Logic ===
