@@ -162,6 +162,16 @@ const Index = () => {
     ? (localGameState ? (localGameState.winner ? 'finished' : 'playing') : 'idle')
     : mp.status;
 
+  // Safety net: the game can also end on a state that arrived from the opponent
+  // (realtime) — in that case this client never ran an action handler, so its
+  // player_stats row (a played game + loss) would silently never be recorded.
+  // recordFactionWin is idempotent per game key.
+  useEffect(() => {
+    if (activeGameState?.winner) void recordFactionWin(activeGameState);
+  }, [activeGameState?.winner, activeGameState, recordFactionWin]);
+
+
+
   const updateActiveGameState = useCallback((state: GameState) => {
     // Bump monotonic version on every write — helps detect/reject stale realtime echoes
     const versioned: GameState = { ...state, stateVersion: (state.stateVersion ?? 0) + 1 };
