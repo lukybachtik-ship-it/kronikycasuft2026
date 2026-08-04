@@ -898,9 +898,11 @@ const Index = () => {
             player.reactions.push(removed);
             player = drawToHandSize(player);
             const nextPlayer = applyIncome({ ...currentGs.player1 });
-            const newState: GameState = { ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 };
+            const newState = checkWinCondition({ ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 } as GameState);
             aiTurnRef.current = false;
             updateActiveGameState(newState);
+            void recordFactionWin(newState);
+
             return;
           }
 
