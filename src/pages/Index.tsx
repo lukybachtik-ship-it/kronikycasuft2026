@@ -911,8 +911,10 @@ const Index = () => {
         let player = discardCard({ ...ai }, decision.cardIndex);
         player = drawToHandSize(player);
         const nextPlayer = applyIncome({ ...currentGs.player1 });
-        const newState: GameState = { ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 };
+        const newState = checkWinCondition({ ...currentGs, player2: player, player1: nextPlayer, lastPlayedCard: null, currentTurn: 1, phase: 'action', turnNumber: currentGs.turnNumber + 1 } as GameState);
         updateActiveGameState(newState);
+        void recordFactionWin(newState);
+
       }
 
       aiTurnRef.current = false;
