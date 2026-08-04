@@ -141,9 +141,14 @@ export function totalResources(p: PlayerState): number {
 
 export function checkWinCondition(state: GameState): GameState {
   const s = { ...state };
+  // Už rozhodnutá hra se nepřepisuje (např. zničení Věže nesmí být později
+  // přebito nahromadění surovin při dalším přepočtu stavu).
+  if (s.winner) return s;
+  // PRIORITA: zničení Věže > dostavění Věže (50) > nadvláda surovinami (150)
   if (s.player1.tower <= 0) {
     s.winner = 2;
     s.winCondition = 'destruction';
+
   } else if (s.player2.tower <= 0) {
     s.winner = 1;
     s.winCondition = 'destruction';
