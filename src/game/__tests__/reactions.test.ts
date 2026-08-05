@@ -31,6 +31,7 @@ const attackBig = anyCard(c => c.effectType === 'attack' && c.effectValue > 10);
 const incomeCard = anyCard(c => c.effectType === 'income');
 const specialCard = anyCard(c => c.effectType === 'special');
 const defenseCard = anyCard(c => c.effectType === 'defense');
+const plainCard = anyCard(c => hasNoCombatKeyword(c));
 
 // ============ 601 Zvedací most ============
 
@@ -205,8 +206,6 @@ describe('608 Falešný ústup', () => {
 // ============ 609 Boží hněv ============
 
 describe('609 Boží hněv', () => {
-  const plainCard = anyCard(c => hasNoCombatKeyword(c));
-
   it('na kartu bez ÚTOK/PRŮRAZ/POSÍLENÍ/LÉČENÍ dá 7 poškození útočníkovi', () => {
     const r = checkPostReactions(plainCard, makePlayer({ wall: 0 }), makePlayer({ reactions: [findCard(609)], wall: 0 }));
     expect(r.triggered?.id).toBe(609);
@@ -301,7 +300,7 @@ describe('pasti — obecná pravidla', () => {
     for (const id of ids) {
       const trap = findCard(id);
       expect(trap.isReaction).toBe(true);
-      const cards = [attackArmy, attackFaith, attackBig, incomeCard, specialCard, defenseCard];
+      const cards = [attackArmy, attackFaith, attackBig, incomeCard, specialCard, defenseCard, plainCard];
       const towers = [0, 5];
       const anyTrigger = cards.some(c => towers.some(t => {
         const pre = checkPreReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: t, wall: 0 }));
