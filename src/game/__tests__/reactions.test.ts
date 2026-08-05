@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkPreReactions, checkPostReactions } from '../reactions';
+import { checkPreReactions, checkPostReactions, hasNoCombatKeyword } from '../reactions';
 import { ALL_CARDS } from '../cards';
 import type { PlayerState, Card } from '../types';
 
@@ -215,7 +215,7 @@ describe('609 Boží hněv', () => {
   });
 
   it('nespustí se na útočnou kartu', () => {
-    const r = checkPostReactions(attackCard, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
+    const r = checkPostReactions(attackArmy, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
     expect(r.triggered).toBeNull();
   });
 
