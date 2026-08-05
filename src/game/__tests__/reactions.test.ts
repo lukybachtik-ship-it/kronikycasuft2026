@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkPreReactions, checkPostReactions } from '../reactions';
+import { checkPreReactions, checkPostReactions, hasNoCombatKeyword } from '../reactions';
 import { ALL_CARDS } from '../cards';
 import type { PlayerState, Card } from '../types';
 
@@ -31,6 +31,7 @@ const attackBig = anyCard(c => c.effectType === 'attack' && c.effectValue > 10);
 const incomeCard = anyCard(c => c.effectType === 'income');
 const specialCard = anyCard(c => c.effectType === 'special');
 const defenseCard = anyCard(c => c.effectType === 'defense');
+const plainCard = anyCard(c => hasNoCombatKeyword(c));
 
 // ============ 601 Zvedací most ============
 
@@ -205,21 +206,31 @@ describe('608 Falešný ústup', () => {
 // ============ 609 Boží hněv ============
 
 describe('609 Boží hněv', () => {
-  it('na speciální kartu dá 7 poškození oběma hráčům', () => {
-    const r = checkPostReactions(specialCard, makePlayer({ wall: 0 }), makePlayer({ reactions: [findCard(609)], wall: 0 }));
+  it('na kartu bez ÚTOK/PRŮRAZ/POSÍLENÍ/LÉČENÍ dá 7 poškození útočníkovi', () => {
+    const r = checkPostReactions(plainCard, makePlayer({ wall: 0 }), makePlayer({ reactions: [findCard(609)], wall: 0 }));
     expect(r.triggered?.id).toBe(609);
     expect(r.player.tower).toBe(13);
-    expect(r.opponent.tower).toBe(13);
+    expect(r.opponent.tower).toBe(20);
   });
 
-  it('past se dostane do odhazovacího balíčku i po vlastním poškození', () => {
-    const r = checkPostReactions(specialCard, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
+  it('nespustí se na útočnou kartu', () => {
+    const r = checkPostReactions(attackArmy, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
+    expect(r.triggered).toBeNull();
+  });
+
+  it('nespustí se na obrannou kartu (POSÍLENÍ/LÉČENÍ)', () => {
+    const r = checkPostReactions(defenseCard, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
+    expect(r.triggered).toBeNull();
+  });
+
+  it('past se dostane do odhazovacího balíčku', () => {
+    const r = checkPostReactions(plainCard, makePlayer(), makePlayer({ reactions: [findCard(609)] }));
     expect(r.opponent.reactions).toHaveLength(0);
     expect(r.opponent.discard.map(c => c.id)).toContain(609);
   });
 
   it('respektuje ochranu Věže útočníka', () => {
-    const r = checkPostReactions(specialCard, makePlayer({ wall: 0 }), makePlayer({ reactions: [findCard(609)], wall: 0 }), true);
+    const r = checkPostReactions(plainCard, makePlayer({ wall: 0 }), makePlayer({ reactions: [findCard(609)], wall: 0 }), true);
     expect(r.player.tower).toBe(20);
   });
 });
@@ -289,7 +300,7 @@ describe('pasti — obecná pravidla', () => {
     for (const id of ids) {
       const trap = findCard(id);
       expect(trap.isReaction).toBe(true);
-      const cards = [attackArmy, attackFaith, attackBig, incomeCard, specialCard, defenseCard];
+      const cards = [attackArmy, attackFaith, attackBig, incomeCard, specialCard, defenseCard, plainCard];
       const towers = [0, 5];
       const anyTrigger = cards.some(c => towers.some(t => {
         const pre = checkPreReactions(c, makePlayer(), makePlayer({ reactions: [trap], tower: t, wall: 0 }));

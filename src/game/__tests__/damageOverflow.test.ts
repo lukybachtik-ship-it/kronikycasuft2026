@@ -279,15 +279,15 @@ describe('pasti – odražená damage a přetečení', () => {
     expect(res.player.tower).toBe(15);
   });
 
-  it('609 Boží hněv: 7 damage oběma s korektním přetečením', () => {
+  it('609 Boží hněv: 7 damage útočníkovi s korektním přetečením', () => {
     const attacker = makePlayer({ wall: 2, tower: 20 });
     const defender = makePlayer({ wall: 3, tower: 20, reactions: [trap(609)] });
-    const res = checkPostReactions(findCard(305), attacker, defender); // special card
+    const res = checkPostReactions(findCard(305), attacker, defender); // karta bez ÚTOK/PRŮRAZ/POSÍLENÍ/LÉČENÍ
     expect(res.triggered?.id).toBe(609);
     expect(res.player.wall).toBe(0);
     expect(res.player.tower).toBe(15);
-    expect(res.opponent.wall).toBe(0);
-    expect(res.opponent.tower).toBe(16);
+    expect(res.opponent.wall).toBe(3);
+    expect(res.opponent.tower).toBe(20);
   });
 
   it('odražená damage respektuje blok Věže útočníka (přetečení se zahodí)', () => {
