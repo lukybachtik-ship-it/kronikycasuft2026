@@ -151,12 +151,9 @@ export function checkPostReactions(
         }
         break;
       case 609:
-        shouldTrigger = playedCard.effectType === 'special';
+        shouldTrigger = hasNoCombatKeyword(playedCard);
         if (shouldTrigger) {
           p = dmgRespectBlock(p, 7, false, attackerTowerBlocked);
-          const oReactions = o.reactions;
-          const oDiscard = o.discard;
-          o = { ...dealDamage(o, 7, false), reactions: oReactions, discard: oDiscard };
         }
         break;
       case 610:
