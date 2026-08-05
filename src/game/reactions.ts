@@ -41,6 +41,16 @@ export function dmgRespectBlock(
   return r;
 }
 
+/**
+ * Karta bez klíčových slov ÚTOK, PRŮRAZ, POSÍLENÍ a LÉČENÍ
+ * (tj. nebojová/nedefenzivní karta) — spouštěč Božího hněvu (609).
+ */
+export function hasNoCombatKeyword(card: Card): boolean {
+  if (card.effectType === 'attack' || card.effectType === 'defense') return false;
+  const rule = (card.specialRule || '').toLowerCase();
+  return !['útok', 'průraz', 'posílení', 'léčení'].some(k => rule.includes(k));
+}
+
 /** BEFORE-effect traps: may cancel or redirect the incoming card effect. */
 export function checkPreReactions(
   playedCard: Card,
