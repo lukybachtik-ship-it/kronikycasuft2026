@@ -57,7 +57,15 @@ const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
 
 const Index = () => {
   const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
-  const [joinCode, setJoinCode] = useState('');
+  const [joinCode, setJoinCode] = useState(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get('room');
+      return code ? code.toUpperCase().slice(0, 4) : '';
+    } catch {
+      return '';
+    }
+  });
+
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
   const [triggeredReactionOwner, setTriggeredReactionOwner] = useState<'me' | 'opponent'>('opponent');
