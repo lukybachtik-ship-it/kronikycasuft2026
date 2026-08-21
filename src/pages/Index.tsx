@@ -1319,9 +1319,30 @@ const Index = () => {
             <p className="text-muted-foreground text-sm mb-1">Kód místnosti:</p>
             <p className="font-heading text-4xl text-primary tracking-widest">{mp.roomCode}</p>
           </div>
+          <div className="bg-background/50 border border-border rounded p-4 mb-4 flex flex-col items-center gap-3">
+            <p className="text-muted-foreground text-sm">Nebo naskenuj QR kód:</p>
+            <div className="bg-white p-3 rounded">
+              <QRCodeSVG value={inviteUrl} size={168} level="M" />
+            </div>
+            <Button
+              variant="secondary"
+              className="font-heading text-sm"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(inviteUrl);
+                  toast({ title: 'Odkaz zkopírován' });
+                } catch {
+                  toast({ title: 'Kopírování se nepovedlo', variant: 'destructive' });
+                }
+              }}
+            >
+              Kopírovat odkaz na pozvánku
+            </Button>
+          </div>
           <p className="text-muted-foreground text-sm">
-            Sdílej tento kód svému soupeři
+            Sdílej kód nebo QR kód svému soupeři
           </p>
+
           <motion.div
             className="mt-4 w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto"
             animate={{ rotate: 360 }}
