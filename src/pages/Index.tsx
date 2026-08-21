@@ -94,6 +94,8 @@ const Index = () => {
   const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
 
   const mp = useMultiplayer();
+  const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?room=${mp.roomCode}`;
+
   const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
 
   // Record end-of-game stats exactly once per finished game:
