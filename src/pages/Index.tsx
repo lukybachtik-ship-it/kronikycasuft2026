@@ -1,5 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
+import { toast } from '@/hooks/use-toast';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -54,7 +57,15 @@ const AI_NAMES = ['Brutus', 'Saladin', 'Hildegarda', 'Avicenna', 'Marco Polo'];
 
 const Index = () => {
   const [playerName, setPlayerName] = useState(() => loadLastPlayerName());
-  const [joinCode, setJoinCode] = useState('');
+  const [joinCode, setJoinCode] = useState(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get('room');
+      return code ? code.toUpperCase().slice(0, 4) : '';
+    } catch {
+      return '';
+    }
+  });
+
   const [effectAnim, setEffectAnim] = useState<{ type: EffectType; target: 'player' | 'opponent' } | null>(null);
   const [triggeredReaction, setTriggeredReaction] = useState<Card | null>(null);
   const [triggeredReactionOwner, setTriggeredReactionOwner] = useState<'me' | 'opponent'>('opponent');
@@ -83,6 +94,8 @@ const Index = () => {
   const [pendingLeaderAbility, setPendingLeaderAbility] = useState<any>(null);
 
   const mp = useMultiplayer();
+  const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?room=${mp.roomCode}`;
+
   const { factionsEnabled, leadersEnabled: leadersFlagEnabled } = useFeatureFlags();
 
   // Record end-of-game stats exactly once per finished game:
@@ -1319,9 +1332,30 @@ const Index = () => {
             <p className="text-muted-foreground text-sm mb-1">Kód místnosti:</p>
             <p className="font-heading text-4xl text-primary tracking-widest">{mp.roomCode}</p>
           </div>
+          <div className="bg-background/50 border border-border rounded p-4 mb-4 flex flex-col items-center gap-3">
+            <p className="text-muted-foreground text-sm">Nebo naskenuj QR kód:</p>
+            <div className="bg-white p-3 rounded">
+              <QRCodeSVG value={inviteUrl} size={168} level="M" />
+            </div>
+            <Button
+              variant="secondary"
+              className="font-heading text-sm"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(inviteUrl);
+                  toast({ title: 'Odkaz zkopírován' });
+                } catch {
+                  toast({ title: 'Kopírování se nepovedlo', variant: 'destructive' });
+                }
+              }}
+            >
+              Kopírovat odkaz na pozvánku
+            </Button>
+          </div>
           <p className="text-muted-foreground text-sm">
-            Sdílej tento kód svému soupeři
+            Sdílej kód nebo QR kód svému soupeři
           </p>
+
           <motion.div
             className="mt-4 w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto"
             animate={{ rotate: 360 }}
