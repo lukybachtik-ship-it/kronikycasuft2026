@@ -39,6 +39,13 @@ export function PlayerStats({ player, isOpponent, isActive, showFaction = true }
         <ResourceStat icon="🧱" value={player.materials} income={player.materialIncome} color="text-resource-materials" />
         <ResourceStat icon="✨" value={player.faith} income={player.faithIncome} color="text-resource-faith" />
         <ResourceStat icon="⚔️" value={player.army} income={player.armyIncome} color="text-resource-army" />
+        <div className="flex items-center gap-0.5 ml-auto pl-1 border-l border-border/30" title="Celkem surovin">
+          <span className="text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-wide">Σ</span>
+          <span className="font-heading text-sm sm:text-base font-bold text-foreground">
+            {player.materials + player.faith + player.army}
+          </span>
+        </div>
+
       </div>
     </div>
   );
