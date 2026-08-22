@@ -75,6 +75,8 @@ const Index = () => {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [cardListOpen, setCardListOpen] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+
 
   // Singleplayer state
   const [singleplayerMode, setSingleplayerMode] = useState(false);
