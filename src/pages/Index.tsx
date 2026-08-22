@@ -1442,7 +1442,28 @@ const Index = () => {
               {mp.status === 'joining' ? '...' : 'Připojit se'}
             </Button>
           </div>
+
+          <Button
+            onClick={() => {
+              if (!playerName.trim()) {
+                toast({ title: 'Zadej nejdřív své jméno' });
+                return;
+              }
+              setQrScanOpen(true);
+            }}
+            variant="outline"
+            className="w-full font-heading"
+          >
+            📷 Připojit se naskenováním QR kódu
+          </Button>
         </div>
+
+        <QrScanDialog
+          open={qrScanOpen}
+          onOpenChange={setQrScanOpen}
+          onResult={handleQrResult}
+        />
+
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
           {factionsEnabled
