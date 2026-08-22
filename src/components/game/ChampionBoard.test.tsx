@@ -69,6 +69,7 @@ describe('ChampionBoard', () => {
 
     await waitFor(() => expect(screen.getByText('10. Kappa')).toBeInTheDocument());
     expect(screen.getByText('4. Delta')).toBeInTheDocument();
+    expect(screen.getByText(/1:0/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Skrýt/ })).toBeInTheDocument();
   });
 
