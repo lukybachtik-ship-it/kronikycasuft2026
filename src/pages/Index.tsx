@@ -10,6 +10,8 @@ import { FactionSelect } from '@/components/game/FactionSelect';
 import { LeaderSelect } from '@/components/game/LeaderSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
 import { CardListDialog } from '@/components/game/CardListDialog';
+import { QrScanDialog } from '@/components/game/QrScanDialog';
+
 import { FactionWins } from '@/components/game/FactionWins';
 import { ChampionBoard } from '@/components/game/ChampionBoard';
 import { GameBoard } from '@/components/game/GameBoard';
