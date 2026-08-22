@@ -31,6 +31,11 @@ export function ChampionBoard() {
   const champion = rows[0];
   const visibleRows = expanded ? rows.slice(1, 10) : rows.slice(1, 3);
 
+  const ratio = (wins: number, games: number) => {
+    const losses = Math.max(0, games - wins);
+    return `${wins}:${losses}`;
+  };
+
   return (
     <div className="mt-5 pt-4 border-t border-border/30">
       <p className="font-heading text-xs text-muted-foreground mb-2 text-center">
@@ -38,14 +43,14 @@ export function ChampionBoard() {
       </p>
       <p className="font-heading text-sm text-foreground font-bold text-center mb-3">
         {champion.name} — {champion.games} {champion.games === 1 ? 'partie' : champion.games < 5 ? 'partie' : 'partií'}
-        <span className="text-muted-foreground font-normal"> ({champion.wins} výher)</span>
+        <span className="text-muted-foreground font-normal"> ({champion.wins} výher, poměr {ratio(champion.wins, champion.games)})</span>
       </p>
       {visibleRows.length > 0 && (
         <div className="space-y-1">
           {visibleRows.map((r, i) => (
             <div key={r.name} className="flex items-center justify-between font-heading text-xs text-muted-foreground">
               <span>{i + 2}. {r.name}</span>
-              <span>{r.games} / {r.wins} výher</span>
+              <span>{r.games} / {r.wins} výher ({ratio(r.wins, r.games)})</span>
             </div>
           ))}
         </div>
