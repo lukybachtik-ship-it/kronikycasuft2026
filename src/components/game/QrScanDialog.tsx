@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserQRCodeReader, IScannerControls } from '@zxing/browser';
+import { BrowserQRCodeReader } from '@zxing/browser';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -13,24 +13,23 @@ interface QrScanDialogProps {
 export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
+  const rafRef = useRef<number | null>(null);
   const doneRef = useRef(false);
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
+
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const cleanup = useCallback(() => {
-    try {
-      controlsRef.current?.stop();
-    } catch {
-      /* ignore */
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
-    controlsRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
+    if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
   useEffect(() => {
@@ -47,9 +46,71 @@ export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps
     setError(null);
     setStarting(true);
 
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true } as CanvasRenderingContext2DSettings);
+    const zxingReader = new BrowserQRCodeReader();
+
+    // Native detector when available (Chrome on Android) — much faster/robust.
+    type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+    const DetectorCtor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector })
+      .BarcodeDetector;
+    let nativeDetector: Detector | null = null;
+    if (DetectorCtor) {
+      try {
+        nativeDetector = new DetectorCtor({ formats: ['qr_code'] });
+      } catch {
+        nativeDetector = null;
+      }
+    }
+
+    const succeed = (text: string) => {
+      if (doneRef.current || cancelled || !text) return;
+      doneRef.current = true;
+      cleanup();
+      onResultRef.current(text);
+    };
+
+    const scanLoop = async () => {
+      if (cancelled || doneRef.current) return;
+      const video = videoRef.current;
+      if (video && ctx && video.videoWidth > 0 && video.videoHeight > 0) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        if (nativeDetector) {
+          try {
+            const codes = await nativeDetector.detect(canvas);
+            if (codes?.length) {
+              succeed(codes[0].rawValue);
+              return;
+            }
+          } catch {
+            nativeDetector = null;
+          }
+        }
+
+        if (!nativeDetector) {
+          try {
+            const result = zxingReader.decodeFromCanvas(canvas);
+            if (result) {
+              succeed(result.getText());
+              return;
+            }
+          } catch {
+            /* no QR in this frame */
+          }
+        }
+      }
+      if (!cancelled && !doneRef.current) {
+        rafRef.current = requestAnimationFrame(() => {
+          void scanLoop();
+        });
+      }
+    };
+
     const start = async () => {
-      // Wait until the dialog content (and the <video>) is actually in the DOM.
-      for (let i = 0; i < 40 && !videoRef.current; i++) {
+      for (let i = 0; i < 60 && !videoRef.current; i++) {
         await new Promise((r) => requestAnimationFrame(() => r(null)));
       }
       const video = videoRef.current;
@@ -57,14 +118,14 @@ export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps
 
       if (!navigator.mediaDevices?.getUserMedia) {
         setStarting(false);
-        setError('Tento prohlížeč nepodporuje přístup ke kameře. Zkus Chrome nebo Safari a HTTPS.');
+        setError('Tento prohlížeč nepodporuje přístup ke kameře. Zkus Chrome nebo Safari přes HTTPS.');
         return;
       }
 
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
           audio: false,
         });
       } catch {
@@ -86,32 +147,17 @@ export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps
 
       streamRef.current = stream;
       video.srcObject = stream;
-      video.setAttribute('playsinline', 'true');
       video.muted = true;
+      video.setAttribute('playsinline', 'true');
       try {
         await video.play();
       } catch {
-        /* autoplay may resolve later, keep going */
+        /* ignore autoplay rejection */
       }
 
       if (cancelled) return;
       setStarting(false);
-
-      try {
-        const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 150 });
-        const controls = await reader.decodeFromVideoElement(video, (result) => {
-          if (!result || doneRef.current || cancelled) return;
-          doneRef.current = true;
-          onResult(result.getText());
-        });
-        if (cancelled) {
-          controls.stop();
-          return;
-        }
-        controlsRef.current = controls;
-      } catch {
-        if (!cancelled) setError('Skener se nepodařilo spustit. Zkus to prosím znovu.');
-      }
+      void scanLoop();
     };
 
     void start();
@@ -120,7 +166,7 @@ export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps
       cancelled = true;
       cleanup();
     };
-  }, [open, attempt, onResult, cleanup]);
+  }, [open, attempt, cleanup]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -133,19 +179,11 @@ export function QrScanDialog({ open, onOpenChange, onResult }: QrScanDialogProps
         </DialogHeader>
 
         <div className="relative overflow-hidden rounded-lg border border-border bg-background/50 aspect-square">
-          <video
-            ref={videoRef}
-            className="w-full h-full object-cover"
-            muted
-            autoPlay
-            playsInline
-          />
+          <video ref={videoRef} className="w-full h-full object-cover" muted autoPlay playsInline />
           <div className="pointer-events-none absolute inset-6 border-2 border-primary/70 rounded-md" />
           {(starting || error) && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/85 p-4 text-center">
-              <p className="text-sm font-body text-foreground">
-                {error ?? 'Spouštím kameru…'}
-              </p>
+              <p className="text-sm font-body text-foreground">{error ?? 'Spouštím kameru…'}</p>
               {error && (
                 <Button variant="secondary" size="sm" onClick={() => setAttempt((a) => a + 1)}>
                   Zkusit znovu
