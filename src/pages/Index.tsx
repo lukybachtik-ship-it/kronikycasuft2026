@@ -250,6 +250,33 @@ const Index = () => {
     mp.joinRoom(playerName, joinCode);
   };
 
+  const handleQrResult = useCallback((text: string) => {
+    let code = '';
+    try {
+      const url = new URL(text);
+      code = url.searchParams.get('room') ?? '';
+    } catch {
+      code = text;
+    }
+    code = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+
+    if (code.length !== 4) {
+      toast({ title: 'QR kód nerozpoznán', description: 'Zkus to znovu, nebo zadej kód ručně.' });
+      return;
+    }
+
+    setQrScanOpen(false);
+    setJoinCode(code);
+    if (!playerName.trim()) {
+      toast({ title: 'Zadej nejdřív své jméno' });
+      return;
+    }
+    saveLastPlayerName(playerName);
+    mp.joinRoom(playerName, code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerName, mp.joinRoom]);
+
+
   const handleFactionSelect = (faction: Faction) => {
     setSelectedFaction(faction);
     if (leadersEnabled) {
