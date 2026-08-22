@@ -10,6 +10,8 @@ import { FactionSelect } from '@/components/game/FactionSelect';
 import { LeaderSelect } from '@/components/game/LeaderSelect';
 import { TutorialDialog } from '@/components/game/TutorialDialog';
 import { CardListDialog } from '@/components/game/CardListDialog';
+import { QrScanDialog } from '@/components/game/QrScanDialog';
+
 import { FactionWins } from '@/components/game/FactionWins';
 import { ChampionBoard } from '@/components/game/ChampionBoard';
 import { GameBoard } from '@/components/game/GameBoard';
@@ -73,6 +75,8 @@ const Index = () => {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [cardListOpen, setCardListOpen] = useState(false);
+  const [qrScanOpen, setQrScanOpen] = useState(false);
+
 
   // Singleplayer state
   const [singleplayerMode, setSingleplayerMode] = useState(false);
@@ -249,6 +253,33 @@ const Index = () => {
     saveLastPlayerName(playerName);
     mp.joinRoom(playerName, joinCode);
   };
+
+  const handleQrResult = useCallback((text: string) => {
+    let code = '';
+    try {
+      const url = new URL(text);
+      code = url.searchParams.get('room') ?? '';
+    } catch {
+      code = text;
+    }
+    code = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+
+    if (code.length !== 4) {
+      toast({ title: 'QR kód nerozpoznán', description: 'Zkus to znovu, nebo zadej kód ručně.' });
+      return;
+    }
+
+    setQrScanOpen(false);
+    setJoinCode(code);
+    if (!playerName.trim()) {
+      toast({ title: 'Zadej nejdřív své jméno' });
+      return;
+    }
+    saveLastPlayerName(playerName);
+    mp.joinRoom(playerName, code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerName, mp.joinRoom]);
+
 
   const handleFactionSelect = (faction: Faction) => {
     setSelectedFaction(faction);
@@ -1442,7 +1473,28 @@ const Index = () => {
               {mp.status === 'joining' ? '...' : 'Připojit se'}
             </Button>
           </div>
+
+          <Button
+            onClick={() => {
+              if (!playerName.trim()) {
+                toast({ title: 'Zadej nejdřív své jméno' });
+                return;
+              }
+              setQrScanOpen(true);
+            }}
+            variant="outline"
+            className="w-full font-heading"
+          >
+            📷 Připojit se naskenováním QR kódu
+          </Button>
         </div>
+
+        <QrScanDialog
+          open={qrScanOpen}
+          onOpenChange={setQrScanOpen}
+          onResult={handleQrResult}
+        />
+
 
         <p className="text-xs text-muted-foreground mt-6 font-body">
           {factionsEnabled
