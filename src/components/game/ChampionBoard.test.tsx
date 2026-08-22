@@ -55,6 +55,7 @@ describe('ChampionBoard', () => {
 
     expect(screen.getByText(/Šampion Kronik Času/)).toBeInTheDocument();
     expect(screen.getByText(/Alfa/).textContent).toContain('10');
+    expect(screen.getByText(/Alfa/).textContent).toContain('6:4');
     expect(screen.getByText('2. Beta')).toBeInTheDocument();
     expect(screen.getByText('3. Gama')).toBeInTheDocument();
     expect(screen.queryByText(/4\. Delta/)).not.toBeInTheDocument();
